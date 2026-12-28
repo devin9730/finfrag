@@ -1,0 +1,8 @@
+# made by Godot
+.godot/
+/android/
+
+# finished games
+*.exe
+*.pck
+*.zip

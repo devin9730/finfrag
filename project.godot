@@ -1,0 +1,114 @@
+; Finfrag. Open this folder with Godot 4.8, the version it was made and tested with.
+; The game is drawn with the Compatibility renderer on purpose: colours and glows are mixed the same way as in the
+; original game, and it runs on old graphics cards too. Changing it to Forward+ changes how the arenas look.
+; The values under shader_globals are placeholders. View.draw() and View.arena_loaded() set the real ones.
+config_version=5
+
+[application]
+
+config/name="Finfrag"
+config/description="A fast arena shooter with eight kinds of fish."
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.4", "GL Compatibility")
+config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.024, 0.149, 0.18, 1)
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_3d=1
+
+[shader_globals]
+
+fin_fog={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+fin_den={
+"type": "float",
+"value": 0.01
+}
+fin_now={
+"type": "float",
+"value": 0.0
+}
+fin_raw={
+"type": "float",
+"value": 1.0
+}
+fin_dark={
+"type": "float",
+"value": 0.0
+}
+fin_lp0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fin_lp1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fin_lp2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fin_lp3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fin_lp4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fin_lp5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fin_lp6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fin_lp7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fin_lc0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fin_lc1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fin_lc2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fin_lc3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fin_lc4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fin_lc5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fin_lc6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fin_lc7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
