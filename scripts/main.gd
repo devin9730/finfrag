@@ -64,7 +64,8 @@ func _ready() -> void:
 	layer.add_child(aquarium)
 	_apply()
 	_to_cfg()
-	game.load_world(set_up.map)
+	_background()
+	_lines()
 	view.screen(set_up.crt, set_up.res)
 	audio.volume(set_up.vol, set_up.music)
 	audio.play_track("menu")
@@ -119,6 +120,27 @@ func play() -> void:
 	_grab(true)
 
 
+# the arena behind the menu: the one you like best, or the one you are about to play in
+func _background() -> void:
+	if not game.on:
+		game.load_world(set_up.map if menu.page == "fight" or set_up.scene < 0 else set_up.scene)
+
+
+func _lines() -> void:
+	view.line_own = set_up.lc >= Menu.LINES.size()
+	view.line_colour = Color(Menu.LINES[mini(set_up.lc, Menu.LINES.size() - 1)][1])
+	view.line_alpha = set_up.lo
+	view.line_width = set_up.lw
+
+
+func menu_page(id: String) -> void:
+	view.showing = id in ["fish", "setup"]
+	view.show_side = 0.42 if id == "fish" else 0.7
+	view.show_up = 0.42 if id == "fish" else 0.0
+	view.show_size = 1.0 if id == "fish" else 0.55
+	_background()
+
+
 func open_aquarium() -> void:
 	if game.on or aquarium.visible:
 		return
@@ -134,7 +156,7 @@ func _aquarium_closed() -> void:
 	if not game.on:
 		_grab(false)
 		menu.show()
-		menu.refresh()
+		menu.open("main")
 
 
 # winning a match earns an egg for The Aquarium
@@ -202,9 +224,9 @@ func _to_menu() -> void:
 	menu.show()
 	menu.show_pause(false)
 	audio.play_track("menu")
-	if game.world.index != set_up.map and net.role != "client":
+	if net.role != "client":
 		_to_cfg()
-		game.load_world(set_up.map)
+	_background()
 
 
 func pick_fish(i: int) -> void:
@@ -231,6 +253,10 @@ func option(k: String) -> void:
 			view.fov = set_up.fov
 		"vol", "music":
 			audio.volume(set_up.vol, set_up.music)
+		"scene":
+			_background()
+		"lc", "lo", "lw":
+			_lines()
 		"res", "crt":
 			view.screen(set_up.crt, set_up.res)
 		"full":
@@ -242,7 +268,7 @@ func option(k: String) -> void:
 		"map":
 			if not game.on:
 				game.cfg.map = set_up.map
-				game.load_world(set_up.map)
+				_background()
 		"mode", "bots", "skill", "limit", "fill":
 			if net.role != "client":
 				game.cfg[k] = set_up.get(k)
@@ -380,6 +406,10 @@ func _input(ev: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if not game.on:
+		if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_ESCAPE:
+			menu.back()
+			get_viewport().set_input_as_handled()
+			return
 		if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode in [KEY_ENTER, KEY_KP_ENTER] and get_viewport().gui_get_focus_owner() == null:
 			play()
 			get_viewport().set_input_as_handled()
@@ -432,7 +462,8 @@ func _key(ev: InputEventKey) -> void:
 		return
 	if paused:
 		if c == KEY_ESCAPE and not ev.echo:
-			pause(false)
+			if not menu.back():
+				pause(false)
 			get_viewport().set_input_as_handled()
 		return
 	get_viewport().set_input_as_handled()

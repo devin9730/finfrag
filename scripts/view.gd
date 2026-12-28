@@ -11,6 +11,15 @@ var game: Match
 var fov := 100.0
 var my_fish := 0
 var zoom := 0.0
+# outlines round the fish: how solid, how wide in pixels on a full HD screen, and the colour outside team matches
+var line_alpha := 0.8
+var line_width := 2.5
+var line_colour := Color("#ffc62e")
+var line_own := false # everybody in the colour of their own kind instead
+var showing := true # the fish beside the menu
+var show_side := 0.4 # where it is, from the middle (0) to the right edge (1)
+var show_up := 0.0
+var show_size := 1.0
 var now := 0.0
 var shake := 0.0
 var paused := false
@@ -38,10 +47,9 @@ var deep := {}
 var _world_mat := ShaderMaterial.new()
 var _arena := MeshInstance3D.new()
 var _sky := MeshInstance3D.new()
-var _solid: Array = [] # drawn models, reused every frame: [node, material, settings]
-var _clear: Array = []
-var _solid_n := 0
-var _clear_n := 0
+var _pool := {} # drawn models, reused every frame. kind: [how many are in use, [node, material, settings], ...]
+var _kinds := {} # shaders made for one fish at a time, see _marked()
+var _rings := {} # model: the same model eight times over, for its outline
 var _mm := MultiMesh.new()
 var _mm_through := MultiMesh.new()
 var _stream := MultiMeshInstance3D.new()
@@ -370,22 +378,8 @@ static func place(p: Vector3, y := 0.0, x := 0.0, z := 0.0, s := Vector3.ONE) ->
 
 # draws a model this frame. o may hold amb, wig, tint, a (how solid), nofog and lamps
 func model(m: Mesh, t: Transform3D, amb: Vector3, o := {}) -> void:
-	var see_through: bool = o.get("a", 1.0) < 1.0
-	var list := _clear if see_through else _solid
-	var n := _clear_n if see_through else _solid_n
-	if see_through:
-		_clear_n += 1
-	else:
-		_solid_n += 1
-	if n >= list.size():
-		var node := MeshInstance3D.new()
-		var mat := _mat("res://shaders/model_clear.gdshader" if see_through else "res://shaders/model.gdshader")
-		node.material_override = mat
-		node.extra_cull_margin = 6
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(node)
-		list.append([node, mat, {}])
-	var q: Array = list[n]
+	var kind := "clear" if o.get("a", 1.0) < 1.0 else ("fish%d" % o.mark if o.has("mark") else "solid")
+	var q := _take(kind)
 	q[0].visible = true
 	if q[0].mesh != m:
 		q[0].mesh = m
@@ -395,8 +389,77 @@ func model(m: Mesh, t: Transform3D, amb: Vector3, o := {}) -> void:
 	_param(q, "tint", o.get("tint", Vector4.ZERO))
 	_param(q, "nofog", o.get("nofog", 0.0))
 	_param(q, "lamps", o.get("lamps", 1.0))
-	if see_through:
+	if kind == "clear":
 		_param(q, "alpha", o.a)
+
+
+# a node for a model of this kind, new or left over from the last frame
+func _take(kind: String) -> Array:
+	if not _pool.has(kind):
+		_pool[kind] = [0]
+	var l: Array = _pool[kind]
+	l[0] += 1
+	if l[0] >= l.size():
+		var ring := kind.begins_with("ring")
+		var node: GeometryInstance3D = MultiMeshInstance3D.new() if ring else MeshInstance3D.new()
+		var mat: ShaderMaterial
+		if ring or kind.begins_with("fish"):
+			mat = ShaderMaterial.new()
+			mat.shader = _marked(kind)
+			mat.render_priority = 1 if ring else 0
+		else:
+			mat = _mat("res://shaders/model_clear.gdshader" if kind == "clear" else "res://shaders/model.gdshader")
+		node.material_override = mat
+		node.extra_cull_margin = 6
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+		l.append([node, mat, {}])
+	return l[l[0]]
+
+
+func _start_pools() -> void:
+	for k in _pool:
+		_pool[k][0] = 0
+
+
+func _hide_rest() -> void:
+	for k in _pool:
+		for i in range(_pool[k][0] + 1, _pool[k].size()):
+			_pool[k][i][0].visible = false
+
+
+# Every fish leaves its own number in the stencil, a second picture of plain numbers. Its outline is the fish drawn
+# eight times, a little to all sides, wherever that number is missing: so it goes round the whole shape, fins and
+# weapon included, never over the fish itself, and walls still hide it.
+func _marked(kind: String) -> Shader:
+	if not _kinds.has(kind):
+		var ring := kind.begins_with("ring")
+		var s := Shader.new()
+		var code: String = load("res://shaders/outline.gdshader" if ring else "res://shaders/model.gdshader").code
+		var mark := int(kind.trim_prefix("ring" if ring else "fish"))
+		var mode := "stencil_mode read, compare_not_equal, write, %d;" if ring else "stencil_mode write, compare_always, %d;"
+		s.code = code.replace("#include \"common.gdshaderinc\"", (mode % mark) + "\n#include \"res://shaders/common.gdshaderinc\"")
+		_kinds[kind] = s
+	return _kinds[kind]
+
+
+func ring(m: Mesh, t: Transform3D, mark: int, c: Color, wig := Vector4.ZERO) -> void:
+	if not _rings.has(m):
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = m
+		mm.instance_count = 8
+		for i in 8:
+			mm.set_instance_transform(i, Transform3D.IDENTITY)
+		_rings[m] = mm
+	var q := _take("ring%d" % mark)
+	q[0].visible = true
+	if q[0].multimesh != _rings[m]:
+		q[0].multimesh = _rings[m]
+	q[0].transform = t
+	_param(q, "wig", wig)
+	_param(q, "colour", c)
+	_param(q, "wide", line_width)
 
 
 func _param(q: Array, k: String, v) -> void:
@@ -447,8 +510,7 @@ func _light_on(e: Swimmer) -> Vector3:
 func draw(dt: float) -> void:
 	now += dt
 	RenderingServer.global_shader_parameter_set("fin_now", fmod(now, 3600.0))
-	_solid_n = 0
-	_clear_n = 0
+	_start_pools()
 	_n = 0
 	_n2 = 0
 	if game.world != null and game.world.mesh != null:
@@ -458,16 +520,14 @@ func draw(dt: float) -> void:
 		if game.on:
 			_draw_match()
 		else:
-			_draw_shown(dt)
+			if showing:
+				_draw_shown(dt)
 		if game.world.dark:
 			_draw_deep()
 		_draw_effects()
 		if game.on and not game.me.dead and zoom < 0.6 and lunge <= 0:
 			_draw_hand()
-	for i in range(_solid_n, _solid.size()):
-		_solid[i][0].visible = false
-	for i in range(_clear_n, _clear.size()):
-		_clear[i][0].visible = false
+	_hide_rest()
 	_mm.buffer = _buf
 	_mm.visible_instance_count = _n
 	_mm_through.buffer = _buf2
@@ -487,9 +547,12 @@ func _aim_camera(dt: float) -> void:
 		cy = m[1]
 		cx = -0.05
 		cz = 0
-		var away := 3.5
-		var side := tan(fy / 2) * wide * away * (520.0 / size.x)
-		_shown.p = eye + Swimmer.dir(cy, 0) * away + Vector3(cos(cy), 0, -sin(cy)) * side + Vector3(0, 0.18, 0)
+		# the camera looks about a little
+		cy += sin(now * 0.09) * 0.16
+		cx += sin(now * 0.13) * 0.02
+		var away := 3.7
+		var side := tan(fy / 2) * wide * away * show_side
+		_shown.p = eye + Swimmer.dir(cy, 0) * away + Vector3(cos(cy), 0, -sin(cy)) * side + Vector3(0, show_up, 0)
 	elif me.dead:
 		var k := me.killer
 		var at := k.mid() if k != null and not k.dead else me.died_at + Vector3(0, 0.95, 0)
@@ -597,17 +660,39 @@ func fish_place(e: Swimmer) -> Transform3D:
 	return place(e.p + e.so + Vector3(0, 0.95 + sin(e.wig * 0.35) * 0.05 + e.step, 0), e.yaw, e.pitch * 0.7, roll, Vector3.ONE * (1.38 if e.puff > 0 else 1.0))
 
 
-func _draw_fish(t: Transform3D, fi: int, gun: int, wig: float, amb: Vector3, o: Dictionary) -> void:
+# mark is the number of its outline, from 1 on, or 0 for none
+func _draw_fish(t: Transform3D, fi: int, gun: int, wig: float, amb: Vector3, o: Dictionary, mark := 0, line := Color.WHITE) -> void:
 	var f: Dictionary = game.fish[fi]
 	var with := o.duplicate()
 	with.wig = Vector4(wig * 1.6, f.get("wig", 0.1), 4.4 if f.id == "eel" else 2.3, 0)
+	if o.get("a", 1.0) < 1 or line.a < 0.02:
+		mark = 0 # nobody gives a hidden anglerfish away
+	if mark:
+		with.mark = mark
+		o = o.duplicate()
+		o.mark = mark
 	model(fish_mesh[fi], t, amb, with)
 	var s := 0.6 if f.id in ["blob", "puffer"] else (0.42 if f.id == "hammer" else 0.36)
-	model(gun_mesh[gun], t * place(Vector3(s, -0.22, -0.35), 0, 0, 0, Vector3.ONE * 1.35), amb, o)
+	var held := t * place(Vector3(s, -0.22, -0.35), 0, 0, 0, Vector3.ONE * 1.35)
+	model(gun_mesh[gun], held, amb, o)
+	if mark:
+		ring(fish_mesh[fi], t, mark, line, with.wig)
+		if gun != Weapons.NET: # a line round every string would hide the net
+			ring(gun_mesh[gun], held, mark, line)
+
+
+func line_of(e: Swimmer) -> Color:
+	var c := line_colour
+	if game.cfg.mode == "team":
+		c = TEAM_COLOURS[e.team]
+	elif line_own:
+		c = Color(e.f.col)
+	return Color(c, line_alpha)
 
 
 func _draw_match() -> void:
 	var me := game.me
+	var mark := 0
 	for e in game.ents:
 		if e.dead or e == me:
 			continue
@@ -620,7 +705,8 @@ func _draw_match() -> void:
 			o.tint = Vector4(1, 1, 1, 0.55)
 		elif e.safe > 0:
 			o.tint = Vector4(0.6, 1, 1, 0.35)
-		_draw_fish(fish_place(e), e.fi, e.w, e.wig, _light_on(e), o)
+		mark += 1
+		_draw_fish(fish_place(e), e.fi, e.w, e.wig, _light_on(e), o, mark, line_of(e))
 		if game.cfg.mode == "team":
 			sprite(e.p + Vector3(0, 2.25, 0), 0.16, TEAM_COLOURS[e.team], 1, 4)
 		if e.mz > 0 and e.w:
@@ -653,7 +739,7 @@ func _draw_shown(dt: float) -> void:
 	_shown.wig += dt * 6
 	_shown.t += dt
 	var l := (game.world.light_at(_shown.p) * 1.05 + Vector3.ONE * (0.035 if game.world.dark else 0.12)).min(Vector3.ONE * 1.7)
-	_draw_fish(place(_shown.p + Vector3(0, sin(_shown.wig * 0.35) * 0.05, 0), cy + PI + 0.75 + sin(_shown.t * 0.45) * 0.75), my_fish, Weapons.TORPEDO, _shown.wig, l, {})
+	_draw_fish(place(_shown.p + Vector3(0, sin(_shown.wig * 0.35) * 0.05, 0), cy + PI + 0.75 + sin(_shown.t * 0.45) * 0.75, 0, 0, Vector3.ONE * show_size), my_fish, Weapons.TORPEDO, _shown.wig, l, {}, 1, Color(Color(game.fish[my_fish].col) if line_own else line_colour, line_alpha))
 
 
 # your own weapon, drawn small and close so that it never sinks into a wall

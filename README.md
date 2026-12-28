@@ -33,12 +33,19 @@ win earns another egg. Time in the tank goes on while the game is closed. The Gu
 
 All odds, prices and times are in `aquarium/aqua_data.gd`.
 
+## The menu
+
+Every arena can be the background of the menu: Setup > Screen > Menu background. The Fishrooms are the default.
+
+Setup > Outlines puts a coloured line round the other fish, with a colour, opacity and width of your choice. In team
+matches the line has the colour of the team.
+
 ## Playing together
 
 Everyone needs this version. It cannot play with the browser version of Finfrag.
 
 - **Network and Hamachi:** the host clicks "Host on this network" and tells the others the address it shows.
-- **Online:** the host needs a free room service at Cloudflare, once (menu: Online room service). Then "Host online"
+- **Online:** the host needs a free room service at Cloudflare, once (menu: Multiplayer > Online room service). Then "Host online"
   gives a code and an invite.
 
 ## Where things are

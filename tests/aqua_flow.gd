@@ -40,7 +40,7 @@ func win(mode: String, mine: int, theirs: int) -> int:
 
 var plan := [
 	func():
-		check("menu button", menu._aquarium.text == "The Aquarium" and menu._aquarium.visible)
+		check("menu button", menu._aquarium.text == "THE AQUARIUM" and menu._aquarium.visible)
 		menu._aquarium.pressed.emit()
 		check("opens with one egg in the tank", aquarium.visible and not menu.visible and aquarium.sim.eggs.size() == 1 and aquarium.sim.stored == 0)
 		check("saved on opening", FileAccess.file_exists(AquaSim.FILE)),

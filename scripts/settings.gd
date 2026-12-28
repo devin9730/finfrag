@@ -16,6 +16,10 @@ var xo := 1.0 # its opacity
 var xs := 1.0 # its size
 var xc := 0 # its colour, see Hud.COLOURS
 var xl := true # its outline
+var lc := 0 # colour of the line round other fish, see Menu.LINES. The last one is each fish its own
+var lo := 0.8 # how solid that line is
+var lw := 2.5 # how wide
+var scene := 3 # the arena behind the menu, or -1 for the one you play in
 var fish := 0
 var name := ""
 var map := 0
@@ -29,9 +33,9 @@ var service := "" # address of the online room service
 
 const LIMITS := {
 	"sens": [0.4, 7.0], "fov": [75.0, 125.0], "vol": [0.0, 1.0], "music": [0.0, 1.0], "res": [0.25, 1.0], "xh": [0, 11],
-	"xo": [0.1, 1.0], "xs": [0.5, 2.0], "xc": [0, 7], "fish": [0, 7], "map": [0, 5], "bots": [1, 7], "skill": [0, 3], "limit": [10, 50],
+	"xo": [0.1, 1.0], "xs": [0.5, 2.0], "xc": [0, 7], "lc": [0, 7], "lo": [0.0, 1.0], "lw": [1.0, 6.0], "scene": [-1, 5], "fish": [0, 7], "map": [0, 5], "bots": [1, 7], "skill": [0, 3], "limit": [10, 50],
 }
-const ALL := ["sens", "fov", "vol", "music", "res", "full", "crt", "xh", "xo", "xs", "xc", "xl", "fish", "name", "map", "mode", "bots", "skill", "limit", "fill", "address", "service"]
+const ALL := ["sens", "fov", "vol", "music", "res", "full", "crt", "xh", "xo", "xs", "xc", "xl", "lc", "lo", "lw", "scene", "fish", "name", "map", "mode", "bots", "skill", "limit", "fill", "address", "service"]
 
 
 func read() -> void:

@@ -59,6 +59,7 @@ var keys := {"f": 0, "b": 0, "l": 0, "r": 0, "j": 0, "fire": 0, "zoom": 0, "ab":
 var he: Swimmer
 var ht := 0.0
 var _quiet := 0
+var _built := {}
 
 
 func tell_show(what: String, args := []) -> void:
@@ -102,8 +103,14 @@ func humans() -> Array[Swimmer]:
 func load_world(i: int, with_models := true) -> void:
 	if world != null and world.index == i and (world.mesh != null or not with_models):
 		return
-	world = World.new()
-	world.load_arena(i, with_models)
+	# an arena that was built once is kept, so that coming back to it takes no time
+	if with_models and _built.has(i):
+		world = _built[i]
+	else:
+		world = World.new()
+		world.load_arena(i, with_models)
+		if with_models:
+			_built[i] = world
 	tell_show("arena_loaded")
 
 

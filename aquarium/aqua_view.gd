@@ -597,8 +597,6 @@ func draw(dt: float) -> void:
 	_algae_t.update(_algae)
 	_glass.visible = birth.is_empty()
 	_aim(dt)
-	_solid_n = 0
-	_clear_n = 0
 	_fancy_n = 0
 	_ghosts_n = 0
 	_n = 0
@@ -661,7 +659,7 @@ func draw(dt: float) -> void:
 		_draw_show()
 	for q in parts:
 		sprite(q[0], q[2], q[3], minf(1, q[4] / q[5] * 1.6), q[6])
-	for l in [[_solid, _solid_n], [_clear, _clear_n], [_fancy, _fancy_n], [_ghosts, _ghosts_n]]:
+	for l in [[_fancy, _fancy_n], [_ghosts, _ghosts_n]]:
 		for i in range(l[1], l[0].size()):
 			l[0][i][0].visible = false
 	_mm.buffer = _buf
