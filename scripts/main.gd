@@ -13,10 +13,12 @@ var audio := Audio.new()
 var hud := Hud.new()
 var menu := Menu.new()
 var room_setup := RoomSetup.new()
+var aquarium := Aquarium.new()
 var paused := false
 var net_note := ""
 
 var _board_in := 0.0
+var _prize := false # an egg is still due for this match
 var _save_in := 0.0
 
 
@@ -57,6 +59,9 @@ func _ready() -> void:
 	menu.game = game
 	menu.net = net
 	layer.add_child(menu)
+	aquarium.audio = audio
+	aquarium.closed.connect(_aquarium_closed)
+	layer.add_child(aquarium)
 	_apply()
 	_to_cfg()
 	game.load_world(set_up.map)
@@ -114,6 +119,35 @@ func play() -> void:
 	_grab(true)
 
 
+func open_aquarium() -> void:
+	if game.on or aquarium.visible:
+		return
+	menu.hide()
+	view.hide()
+	aquarium.open(view.fish_mesh, self)
+
+
+func _aquarium_closed() -> void:
+	view.show()
+	view.cam.make_current()
+	view.arena_loaded() # the aquarium has changed the light and the water
+	if not game.on:
+		_grab(false)
+		menu.show()
+		menu.refresh()
+
+
+# winning a match earns an egg for The Aquarium
+func _give_prize() -> void:
+	if not _prize:
+		return
+	_prize = false
+	if game.i_won():
+		AquaSim.win_egg()
+		hud.say("not", "You won an egg! Open it in The Aquarium", 9)
+		audio.sfx("medal", null, 0.8)
+
+
 func resume() -> void:
 	pause(false)
 
@@ -146,6 +180,7 @@ func restart() -> void:
 
 
 func leave_match() -> void:
+	_give_prize()
 	if net.role == "client":
 		net.leave()
 	else:
@@ -312,6 +347,7 @@ func install_service(key: String) -> void:
 
 
 func quit() -> void:
+	aquarium.close()
 	set_up.write()
 	net.leave()
 	get_tree().quit()
@@ -325,6 +361,8 @@ func _notification(what: int) -> void:
 		if not game.over and not paused:
 			pause(true)
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_give_prize()
+		aquarium.close()
 		set_up.write()
 		net.leave()
 
@@ -335,6 +373,11 @@ func _input(ev: InputEvent) -> void:
 		_full(set_up.full)
 		menu.full_changed()
 		_save_soon()
+		return
+	if aquarium.visible:
+		if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_ESCAPE:
+			aquarium.back()
+			get_viewport().set_input_as_handled()
 		return
 	if not game.on:
 		if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode in [KEY_ENTER, KEY_KP_ENTER] and get_viewport().gui_get_focus_owner() == null:
@@ -440,6 +483,9 @@ func _process(dt: float) -> void:
 		if _save_in <= 0:
 			set_up.write()
 	net.poll()
+	if aquarium.visible:
+		aquarium.tick(dt)
+		return
 	var moving := game.on and (not paused or net.role != "")
 	if moving:
 		game.advance(dt)
@@ -454,6 +500,7 @@ func _process(dt: float) -> void:
 		_board_in -= dt
 		if _board_in <= 0 and game.on and game.over:
 			hud.show_board(true)
+			_give_prize()
 
 
 func _eaten() -> void:
@@ -472,6 +519,8 @@ func arena_loaded() -> void:
 
 
 func match_started() -> void:
+	aquarium.close()
+	_prize = false
 	paused = false
 	view.paused = false
 	_board_in = 0
@@ -498,6 +547,7 @@ func match_ended() -> void:
 		menu.hide()
 		hud.show()
 	_board_in = 1.3
+	_prize = true
 
 
 func next_match() -> void:

@@ -24,6 +24,15 @@ signed, so Windows warns the first time: choose More info, then Run anyway.
 | Esc | Pause |
 | F11 | Full screen on and off |
 
+## The Aquarium
+
+A game inside the game, from the button in the main menu. Hatch eggs, feed your fish with a shaker, keep the tank clean
+and buy decorations with the doubloons they earn. There are ten species, three of them ultra rare and one mythic, and
+ghost, reverse and holographic looks. Fish make friends and enemies, pair up, have children and mourn. Every match you
+win earns another egg. Time in the tank goes on while the game is closed. The Guide button in the tank explains it all.
+
+All odds, prices and times are in `aquarium/aqua_data.gd`.
+
 ## Playing together
 
 Everyone needs this version. It cannot play with the browser version of Finfrag.
@@ -46,6 +55,7 @@ Everyone needs this version. It cannot play with the browser version of Finfrag.
 | `scripts/net_play.gd` | Playing together |
 | `scripts/links.gd` | Network, Hamachi and online connections |
 | `content/` | The fish, weapons and arenas |
+| `aquarium/` | The Aquarium: its numbers, its simulation, the drawing and the screen |
 | `tests/` | Test scenes for the rules, the network, the drawing and the sound mix |
 
 ## Your own sounds

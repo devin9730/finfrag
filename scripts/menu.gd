@@ -34,6 +34,7 @@ var _opts: GridContainer
 var _pick := {} # setting: its dropdown
 var _limit_cell: Control
 var _play: Button
+var _aquarium: Button
 var _note: Label
 var _race_note: Label
 var _card := PanelContainer.new()
@@ -110,6 +111,10 @@ func _ready() -> void:
 	_make_options()
 	_play = Ui.go("Dive in", func(): boss.play())
 	_list.add_child(_play)
+	_aquarium = Ui.alt("The Aquarium", func(): boss.open_aquarium())
+	_aquarium.add_theme_font_size_override("font_size", 22)
+	_aquarium.custom_minimum_size.y = 52
+	_list.add_child(_aquarium)
 	_note = Ui.words("", 17, Ui.PALE)
 	_list.add_child(_note)
 	_race_note = Ui.words("Every krill gives you the next of 8 weapons, and a krill with the last one wins the round. The first fish to win 2 rounds wins the race.", 17)
@@ -361,10 +366,11 @@ func show_pause(v: bool) -> void:
 	_back.visible = v
 	_pause.visible = v
 	_head.visible = not v
+	_aquarium.visible = not v
 	_quit.visible = not v
 	_swap.visible = v
 	# paused: the buttons first, then your fish. In the main menu playing together comes before the fish
-	var order := [_pause, _roster, _swap, _friends, _head] if v else [_pause, _head, _friends, _roster, _swap]
+	var order := [_pause, _roster, _swap, _friends, _head] if v else [_pause, _head, _aquarium, _friends, _roster, _swap]
 	for i in order.size():
 		_list.move_child(order[i], i)
 	_scroll.scroll_vertical = 0
@@ -386,6 +392,7 @@ func refresh() -> void:
 	for k in _pick:
 		_pick[k].disabled = guest
 	_play.visible = not live
+	_aquarium.visible = not game.on
 	_play.disabled = guest
 	_play.text = "Start for everyone" if net.role == "host" else ("Dive in" if not guest else "Waiting for " + (str(net.names[0]) if not net.names.is_empty() else "the host"))
 	_pause_title.text = "The match goes on" if net.role != "" else "Paused"

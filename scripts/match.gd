@@ -728,6 +728,17 @@ func ranked() -> Array[Swimmer]:
 	return r
 
 
+# whether you have won the match that is over. In a race only the last round counts
+func i_won() -> bool:
+	if not over or me == null or ents.size() < 2:
+		return false
+	if race():
+		return me.rounds >= ROUNDS
+	if cfg.mode == "team":
+		return team_score(me.team) > team_score(1 - me.team)
+	return ents.all(func(e): return e == me or e.frags < me.frags or e.frags == me.frags and ranked()[0] == me)
+
+
 func rank_text(m: Swimmer) -> String:
 	if race():
 		return "That was all eight weapons" if m.frags >= 8 else "Weapon %d of 8: %s" % [m.frags + 1, Weapons.LIST[race_weapon(m)].name]
