@@ -4,17 +4,21 @@
 extends "res://tests/rules.gd"
 
 const GAMES := ["team"] # any of ffa, team, harpoon and race
-const WHICH := 7
+const WHICH := 8
 var views := {6: [
 	[Vector3(-14.5, 5.9, 0), Vector3(0, 0, 0)], [Vector3(14, 1.6, 11.5), Vector3(-6, 1, -4)], [Vector3(-8, 0.2, -4.5), Vector3(8, 0, 3)], [Vector3(19, 1.6, 11), Vector3(20, 1.2, -8)],
 	[Vector3(19.5, 6.1, 9), Vector3(-6, 1, -4)], [Vector3(-2, 1.6, 12), Vector3(-15, 2.5, -3)], [Vector3(1, -1.4, -5), Vector3(8, 1.5, 3)], [Vector3(-12.5, 1.6, -5.5), Vector3(6, 2, 8)],
 ], 7: [
 	[Vector3(-10.8, 7.1, 6.6), Vector3(3, 6, -4)], [Vector3(6.5, 1.6, 6.5), Vector3(-4, 7, -4)], [Vector3(17.5, 6.6, 0), Vector3(35, 3, 0)], [Vector3(-17.5, 6.6, 0), Vector3(-35, 3.5, 0)],
 	[Vector3(4, 6.6, -17.2), Vector3(-1, 2.2, -29)], [Vector3(-8, 1.6, 17.5), Vector3(2, 3.5, 27)], [Vector3(14, 1.6, -21), Vector3(27, 3.2, -22.5)], [Vector3(22, 1.6, 13), Vector3(24, 4.5, 32)],
+], 8: [
+	[Vector3(-25.5, 9.8, 20.5), Vector3(0, 9, 0)], [Vector3(27, 1.6, 9.5), Vector3(0, 9, 0)], [Vector3(-14, 1.6, 15), Vector3(0, 9, -4)], [Vector3(-3, 13.4, 3), Vector3(3, 14, -10)],
+	[Vector3(3, 18.9, 4), Vector3(-6, 15, -40)], [Vector3(22, -1, -16), Vector3(16, 9, 10)], [Vector3(33.5, 14.6, 24), Vector3(0, 8, 0)], [Vector3(-12, 1.6, -29), Vector3(10, 5, -22)],
 ]}
 var v := View.new()
 var g := Match.new()
-var n := -1
+const FIRST := 4 # 0 or 4: which four views come first
+var n := FIRST - 1
 var wait := 0.0
 var hold := 0.0
 var sheet := Image.create_empty(1280, 720, false, Image.FORMAT_RGB8)
@@ -73,7 +77,7 @@ func _process(dt: float) -> void:
 	if g.world == null or n > 7:
 		return
 	wait -= dt
-	if n >= 0 and wait <= 0:
+	if n >= FIRST and wait <= 0:
 		var i := get_viewport().get_texture().get_image()
 		i.convert(Image.FORMAT_RGB8)
 		i.resize(640, 360, Image.INTERPOLATE_LANCZOS)

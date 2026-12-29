@@ -395,7 +395,7 @@ func _build_nav() -> void:
 					ys[hi[n].y] = true
 			var here := PackedInt32Array()
 			for y in ys:
-				if y < 12.0 and over(Vector3(x, y + 0.57, z), 0.42, 1.2) < 0:
+				if y < kit.tall and over(Vector3(x, y + 0.57, z), 0.42, 1.2) < 0:
 					here.append(nav.size())
 					nav.append(Vector3(x, y, z))
 					lists.append([])

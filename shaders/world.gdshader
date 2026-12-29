@@ -1,6 +1,7 @@
 // Floors, walls and rocks. UV.x says which surface to draw: 0 gravel, 1 tiles, 2 riveted plates, 3 planks,
 // 4 rock, 5 grating, 6 glowing, 7 fish wallpaper, 8 damp carpet, 9 ceiling tiles, 10 flickering lamp, 11 aquarium, 12 small pool tiles, 13 marble
-// in black and white, 14 wallpaper of golden scales.
+// in black and white, 14 wallpaper of golden scales, 15 old
+// stone blocks, 16 mosaic with circles.
 shader_type spatial;
 render_mode unshaded, cull_front;
 #include "common.gdshaderinc"
@@ -34,6 +35,15 @@ else if(t<7.5){float aa=clamp(1.-fwidth(u.x)*5.,0.,1.);c*=1.-.07*step(.5,fract(u
 else if(t<8.5){float f=ns(u*21.)*.5+ns(u*47.)*.5;c*=.62+.55*f;c=mix(c,c*vec3(.42,.5,.52),smoothstep(.5,.78,ns(u*.33+4.)*.7+ns(u*1.1)*.4));}
 else if(t<9.5){vec2 q=u/1.375;float w=max(ln(q.x,.012),ln(q.y,.012));float sp=step(.8,h(floor(u*26.)))*clamp(1.-fwidth(u.x)*16.,0.,1.);c*=.93+.09*h(floor(q+.5))-sp*.16;c=mix(c,c*vec3(.72,.62,.42),smoothstep(.72,.95,ns(u*.42+9.)+.12*ns(u*2.))*.8);c=mix(c,c*.55,w);}
 else if(t<10.5){em=1.;float k=floor(fin_now*11.);c*=.28+.75*step(.3,h(vec2(k,floor(p.x+p.z))))*step(.16,h(vec2(floor(fin_now*1.3),floor(p.x))));}
+else if(t>15.5){ // small stones laid in rings, three metres across
+	vec2 s=floor(u*10.),q=(s+.5)/10.;vec2 b=floor(q/3.),f=(fract(q/3.)-.5)*3.;float d=length(f),r=floor(d*3.2);float an=atan(f.y,f.x);
+	vec3 sea=vec3(.2,.56,.6),deep=vec3(.1,.32,.45),au=vec3(.78,.56,.2);vec3 k=c;
+	if(d<1.45){float m=mod(r+mod(b.x+b.y,2.),4.);k=m<1.?sea:m<2.?c:m<3.?deep:c*.82;if(r>2.5&&r<3.5&&sin(an*8.)>.2)k=au;if(d<.3)k=au;}
+	else if(abs(abs(f.x)-1.4)<.1||abs(abs(f.y)-1.4)<.1)k=deep;
+	float fd=clamp(1.3-fwidth(u.x)*8.,0.,1.);k*=.86+.3*(h(s)-.5)*fd+.14*g;float w=max(ln(u.x*10.+.5,.07),ln(u.y*10.+.5,.07));c=mix(k,k*.55,w*.8);c=mix(c,c*vec3(.7,.85,.75),smoothstep(.6,.95,ns(u*.4+11.))*.5);}
+else if(t>14.5){ // big blocks in courses, worn at the edges, with weed in the joints
+	float row=floor(u.y/.9);vec2 q=vec2(u.x/1.9+.5*mod(row,2.)+.13*h(vec2(row,2.)),u.y/.9);vec2 b=floor(q),f=fract(q);vec2 e=min(f,1.-f)*vec2(1.9,.9);float ed=min(e.x,e.y)+.03*(ns(u*4.)-.5);
+	float fw=fwidth(u.x),fd=clamp(1.3-fw*5.,0.,1.);float j=(1.-smoothstep(.008,.034+fw,ed))*fd;c*=.8+.24*h(b)+.22*(g-.5);c*=.9+.1*smoothstep(0.,.16,ed);c-=.10*smoothstep(.62,.8,ns(u*7.+b))*fd;c=mix(c,c*vec3(.5,.55,.47),j);c=mix(c,vec3(.27,.42,.3)*(.7+.5*g),smoothstep(.62,.98,ns(u*.55+3.)+.3*j-.05*u.y*step(abs(n0.y),.5))*.6);}
 else if(t>13.5){ // rows of half circles, each over the one above it
 	vec2 q=u/1.3;float l=.5;for(int j=0;j<3;j++){float r=floor(q.y*4.)-float(j),o=.5*mod(r,2.);float d=length(vec2(q.x-floor(q.x-o)-.5-o,q.y-r*.25));if(d<.5)l=d;}
 	float w=fwidth(q.x),fd=clamp(1.3-w*14.,0.,1.);float ring=(smoothstep(.45-w,.45+w,l)+smoothstep(.27-w,.27+w,l)*(1.-smoothstep(.3-w,.3+w,l))*.7)*fd;

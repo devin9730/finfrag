@@ -12,8 +12,8 @@ var board := TextureRect.new()
 
 var plan: Array = [
 	func():
-		set_up.scene = 7
-		set_up.map = 7
+		set_up.scene = 8
+		set_up.map = 8
 		menu.open("fight"),
 	func():
 		set_up.bots = 6
@@ -50,7 +50,7 @@ func place_them() -> void:
 		e.dead = false
 		e.hp = 100
 		i += 1
-	game.me.p = Vector3(0, 0.02, 14) if game.cfg.map == 0 else Vector3(-6.5, 0.02, 7)
+	game.me.p = Vector3(0, 0.02, 14) if game.cfg.map == 0 else Vector3(-15, 0.02, 17)
 	game.me.v = Vector3.ZERO
 	game.me.yaw = 0.0 if game.cfg.map == 0 else -0.75
 	game.me.pitch = 0

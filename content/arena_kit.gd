@@ -24,6 +24,7 @@ var glow = null
 var rocks = null
 var marb = null
 var lim = null
+var tall := 12.0 # bots plan no higher than this
 
 
 func b(x, y, z, x2, y2, z2, m = null, ghost = null):
