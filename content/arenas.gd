@@ -12,6 +12,7 @@ static func list() -> Array:
 		{"name": "The Tank", "note": "A long glass aquarium full of ornaments, in the middle of a pet shop. Made for 8 fish.", "fog": "#2b8f98", "den": 0.0075, "amb": [0.4, 0.46, 0.46], "sun": [1.1, 1.08, 0.95], "shop": 1, "build": ArenaTheTank.build_the_tank},
 		{"name": "The Bottom", "note": "The sea bed, in the dark. Do not touch the cracks. Do not stare into the distance. Best for 4 fish.", "fog": "#010306", "den": 0.03, "amb": [0.007, 0.012, 0.018], "sun": [0, 0, 0], "dark": 1, "build": ArenaTheBottom.build_the_bottom},
 		{"name": "The Pool", "note": "A swimming hall with a deep end, a slide and changing rooms. Made for 4 fish.", "fog": "#6fc4cc", "den": 0.006, "amb": [0.5, 0.55, 0.56], "sun": [0.85, 0.8, 0.62], "build": ArenaThePool.build_the_pool},
+		{"name": "The Rapture", "note": "A drowned city of brass and neon: four halls, two floors and glass tunnels. Made for 8 fish.", "fog": "#0f4650", "den": 0.0105, "amb": [0.21, 0.27, 0.28], "sun": [0, 0, 0], "build": ArenaTheRapture.build_the_rapture},
 	]
 
 

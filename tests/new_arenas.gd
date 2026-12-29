@@ -1,12 +1,17 @@
-# The Pool: plays a few matches with bots only and says who got stuck where, then looks at the hall from eight places.
+# The arenas made for this version: plays a match with bots only and says who got stuck where, then looks at the arena
+# from eight places. WHICH says which one.
 # Everything that lies about must be reachable from everywhere, and every spawn must be free.
 extends "res://tests/rules.gd"
 
-const GAMES := ["race"] # any of ffa, team, harpoon and race
-const AT := [
+const GAMES := ["team"] # any of ffa, team, harpoon and race
+const WHICH := 7
+var views := {6: [
 	[Vector3(-14.5, 5.9, 0), Vector3(0, 0, 0)], [Vector3(14, 1.6, 11.5), Vector3(-6, 1, -4)], [Vector3(-8, 0.2, -4.5), Vector3(8, 0, 3)], [Vector3(19, 1.6, 11), Vector3(20, 1.2, -8)],
 	[Vector3(19.5, 6.1, 9), Vector3(-6, 1, -4)], [Vector3(-2, 1.6, 12), Vector3(-15, 2.5, -3)], [Vector3(1, -1.4, -5), Vector3(8, 1.5, 3)], [Vector3(-12.5, 1.6, -5.5), Vector3(6, 2, 8)],
-]
+], 7: [
+	[Vector3(-10.8, 7.1, 6.6), Vector3(3, 6, -4)], [Vector3(6.5, 1.6, 6.5), Vector3(-4, 7, -4)], [Vector3(17.5, 6.6, 0), Vector3(35, 3, 0)], [Vector3(-17.5, 6.6, 0), Vector3(-35, 3.5, 0)],
+	[Vector3(4, 6.6, -17.2), Vector3(-1, 2.2, -29)], [Vector3(-8, 1.6, 17.5), Vector3(2, 3.5, 27)], [Vector3(14, 1.6, -21), Vector3(27, 3.2, -22.5)], [Vector3(22, 1.6, 13), Vector3(24, 4.5, 32)],
+]}
 var v := View.new()
 var g := Match.new()
 var n := -1
@@ -19,7 +24,7 @@ var board := TextureRect.new()
 func _ready() -> void:
 	var w := World.new()
 	var t0 := Time.get_ticks_msec()
-	w.load_arena(6)
+	w.load_arena(WHICH)
 	print("built in ms ", Time.get_ticks_msec() - t0, " places ", w.nav.size())
 	var f := w.flood(w.near(w.spawns[0]))
 	for it in w.items:
@@ -43,12 +48,12 @@ func _ready() -> void:
 				print("  WRONG pad from ", q.p, " hits something at ", p)
 				break
 	for q in GAMES:
-		play(6, q)
+		play(WHICH, q)
 	add_child(g)
 	g.show = self
 	v.game = g
 	add_child(v)
-	g.load_world(6)
+	g.load_world(WHICH)
 	var l := CanvasLayer.new()
 	l.layer = 5
 	l.add_child(board)
@@ -81,12 +86,12 @@ func _process(dt: float) -> void:
 		wait = 0.35
 		if n > 7 or hold > 0:
 			return
-	var d: Vector3 = AT[n][1] - AT[n][0]
+	var d: Vector3 = views[WHICH][n][1] - views[WHICH][n][0]
 	v.now += 0.016
 	RenderingServer.global_shader_parameter_set("fin_now", v.now)
 	v._start_pools()
 	v._n = 0
-	v.eye = AT[n][0]
+	v.eye = views[WHICH][n][0]
 	v.cam.position = v.eye
 	v.cam.rotation = Vector3(atan2(d.y, Vector2(d.x, d.z).length()), atan2(-d.x, -d.z), 0)
 	v.cam.fov = 68

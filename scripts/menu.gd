@@ -439,11 +439,17 @@ func _make_fight() -> void:
 	var v := _page("fight", 0.04, 0.52)
 	v.add_theme_constant_override("separation", 3)
 	var maps := Arenas.list()
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 0)
+	g.add_theme_constant_override("v_separation", 4)
+	v.add_child(g)
 	for i in maps.size():
-		var b := _item(maps[i].name.to_upper(), func(): _picked("map", i), 24)
+		var b := _item(maps[i].name.to_upper(), func(): _picked("map", i), 26)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size.y = 26
-		v.add_child(b)
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 36
+		g.add_child(b)
 		_arena_b.append(b)
 	_note = Ui.words("", 18, ASH)
 	_note.custom_minimum_size.y = 46
