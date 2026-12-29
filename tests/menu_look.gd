@@ -11,11 +11,21 @@ var sheet := Image.create_empty(1280, 720, false, Image.FORMAT_RGB8)
 var board := TextureRect.new()
 
 var plan: Array = [
-	func(): menu.open("setup"),
-	func(): menu._tab("lines"),
+	func():
+		set_up.scene = 6
+		set_up.map = 6
+		menu.open("main"),
 	func(): menu.open("fight"),
-	func(): menu.open("main"),
-	func(): menu.open("main"),
+	func():
+		menu.open("setup")
+		menu._tab("screen"),
+	func():
+		set_up.bots = 3
+		set_up.mode = "ffa"
+		play()
+		game.me.frags = 20
+		hud.hide(),
+	func(): pass,
 ]
 
 
@@ -45,9 +55,9 @@ func place_them() -> void:
 		e.dead = false
 		e.hp = 100
 		i += 1
-	game.me.p = Vector3(0, 0.02, 14)
+	game.me.p = Vector3(0, 0.02, 14) if game.cfg.map == 0 else Vector3(10, 0.02, 9)
 	game.me.v = Vector3.ZERO
-	game.me.yaw = 0
+	game.me.yaw = 0.0 if game.cfg.map == 0 else 0.9
 	game.me.pitch = 0
 	game.me.hp = 100
 	game.me.dead = false

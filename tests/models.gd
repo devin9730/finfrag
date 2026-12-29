@@ -42,7 +42,7 @@ func _ready() -> void:
 	for i in makers.size():
 		check("weapon %d" % i, model(makers[i]))
 	print("fish and weapons ms ", Time.get_ticks_msec() - t0)
-	for i in Arenas.list().size():
+	for i in 6: # the arenas of the original game
 		t0 = Time.get_ticks_msec()
 		var d: Dictionary = Arenas.list()[i]
 		var k := ArenaKit.new()

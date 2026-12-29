@@ -512,6 +512,8 @@ func _key(ev: InputEventKey) -> void:
 			_grab(Input.mouse_mode != Input.MOUSE_MODE_CAPTURED)
 		elif c >= KEY_1 and c <= KEY_9:
 			hud.vote_by_number(c - KEY_1)
+		elif c == KEY_0:
+			hud.vote_by_number(9)
 		elif c >= KEY_KP_1 and c <= KEY_KP_9:
 			hud.vote_by_number(c - KEY_KP_1)
 		return

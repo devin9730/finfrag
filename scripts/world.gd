@@ -320,7 +320,7 @@ func _bake_box(b: int, out: Array) -> void:
 	var a := lo[b]
 	var z := hi[b]
 	var m: Array = mats[b]
-	var glows: bool = m[3] == 6 or m[3] >= 10
+	var glows: bool = m[3] == 6 or m[3] == 10 or m[3] == 11
 	var dome := PackedVector3Array()
 	for i in 9:
 		var y := (i + 0.5) / 9.0

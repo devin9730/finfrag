@@ -554,7 +554,7 @@ func _make_vote() -> void:
 		for i in part[0].size():
 			var n: int = i + (v.o.size() if part[1] else 0)
 			var what: String = Match.MODES[part[0][i]][1] if part[1] else maps[part[0][i]].name
-			var b := Ui.alt("%d   %s" % [n + 1, what], func(): vote_by_number(n))
+			var b := Ui.alt("%d   %s" % [(n + 1) % 10, what], func(): vote_by_number(n))
 			b.focus_mode = FOCUS_NONE
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.size_flags_horizontal = SIZE_EXPAND_FILL

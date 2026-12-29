@@ -429,9 +429,9 @@ func _make_fight() -> void:
 	v.add_theme_constant_override("separation", 3)
 	var maps := Arenas.list()
 	for i in maps.size():
-		var b := _item(maps[i].name.to_upper(), func(): _picked("map", i), 27)
+		var b := _item(maps[i].name.to_upper(), func(): _picked("map", i), 24)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size.y = 32
+		b.custom_minimum_size.y = 26
 		v.add_child(b)
 		_arena_b.append(b)
 	_note = Ui.words("", 18, ASH)
@@ -968,7 +968,7 @@ func _make_screen() -> void:
 	var v: Container = _tabs.screen[1]
 	var maps := Arenas.list().map(func(a): return a.name)
 	maps.append("The arena you pick")
-	_row(v, "Menu background", _choice("scene", maps, [0, 1, 2, 3, 4, 5, -1], set_up.scene, func(i):
+	_row(v, "Menu background", _choice("scene", maps, range(maps.size() - 1) + [-1], set_up.scene, func(i):
 		set_up.scene = i
 		boss.option("scene")))
 	for q in [

@@ -1,0 +1,98 @@
+# The Pool: plays a few matches with bots only and says who got stuck where, then looks at the hall from eight places.
+# Everything that lies about must be reachable from everywhere, and every spawn must be free.
+extends "res://tests/rules.gd"
+
+const GAMES := ["race"] # any of ffa, team, harpoon and race
+const AT := [
+	[Vector3(-14.5, 5.9, 0), Vector3(0, 0, 0)], [Vector3(14, 1.6, 11.5), Vector3(-6, 1, -4)], [Vector3(-8, 0.2, -4.5), Vector3(8, 0, 3)], [Vector3(19, 1.6, 11), Vector3(20, 1.2, -8)],
+	[Vector3(19.5, 6.1, 9), Vector3(-6, 1, -4)], [Vector3(-2, 1.6, 12), Vector3(-15, 2.5, -3)], [Vector3(1, -1.4, -5), Vector3(8, 1.5, 3)], [Vector3(-12.5, 1.6, -5.5), Vector3(6, 2, 8)],
+]
+var v := View.new()
+var g := Match.new()
+var n := -1
+var wait := 0.0
+var hold := 0.0
+var sheet := Image.create_empty(1280, 720, false, Image.FORMAT_RGB8)
+var board := TextureRect.new()
+
+
+func _ready() -> void:
+	var w := World.new()
+	var t0 := Time.get_ticks_msec()
+	w.load_arena(6)
+	print("built in ms ", Time.get_ticks_msec() - t0, " places ", w.nav.size())
+	var f := w.flood(w.near(w.spawns[0]))
+	for it in w.items:
+		if f[0][it.node] > 1e8 or w.nav[it.node].distance_to(it.p) > 1.7 or w.over(it.p + Vector3(0, 0.05, 0), 0.3, 0.8) >= 0:
+			print("  WRONG item ", it.k, " at ", it.p, " nearest ", w.nav[it.node], " way ", f[0][it.node])
+	for s in w.spawns:
+		var back := w.flood(w.near(s))
+		if w.over(s + Vector3(0, 0.02, 0)) >= 0 or not w.trace(s + Vector3(0, 0.3, 0), Vector3.DOWN, 0.4) or back[0][w.near(w.items[0].p)] > 1e8:
+			print("  WRONG spawn ", s)
+	for q in w.pads:
+		if w.over(q.p + Vector3(0, 0.02, 0)) >= 0:
+			print("  WRONG pad ", q.p)
+		var p: Vector3 = q.p
+		var up: Vector3 = q.v
+		var time := 0.0
+		while time < q.T - 0.03:
+			time += 0.01
+			up.y -= 25 * 0.01
+			p += up * 0.01
+			if w.over(p) >= 0:
+				print("  WRONG pad from ", q.p, " hits something at ", p)
+				break
+	for q in GAMES:
+		play(6, q)
+	add_child(g)
+	g.show = self
+	v.game = g
+	add_child(v)
+	g.load_world(6)
+	var l := CanvasLayer.new()
+	l.layer = 5
+	l.add_child(board)
+	add_child(l)
+
+
+func arena_loaded() -> void:
+	v.arena_loaded()
+
+
+func _process(dt: float) -> void:
+	if hold > 0:
+		hold -= dt
+		if hold <= 0 and n < 7:
+			board.texture = null
+		return
+	if g.world == null or n > 7:
+		return
+	wait -= dt
+	if n >= 0 and wait <= 0:
+		var i := get_viewport().get_texture().get_image()
+		i.convert(Image.FORMAT_RGB8)
+		i.resize(640, 360, Image.INTERPOLATE_LANCZOS)
+		sheet.blit_rect(i, Rect2i(0, 0, 640, 360), Vector2i(n % 2 * 640, n / 2 % 2 * 360))
+		if n % 4 == 3:
+			board.texture = ImageTexture.create_from_image(sheet)
+			hold = 2.5
+	if wait <= 0:
+		n += 1
+		wait = 0.35
+		if n > 7 or hold > 0:
+			return
+	var d: Vector3 = AT[n][1] - AT[n][0]
+	v.now += 0.016
+	RenderingServer.global_shader_parameter_set("fin_now", v.now)
+	v._start_pools()
+	v._n = 0
+	v.eye = AT[n][0]
+	v.cam.position = v.eye
+	v.cam.rotation = Vector3(atan2(d.y, Vector2(d.x, d.z).length()), atan2(-d.x, -d.z), 0)
+	v.cam.fov = 68
+	v._sky.position = v.eye
+	v._set_lights()
+	v._draw_arena()
+	v._hide_rest()
+	v._mm.buffer = v._buf
+	v._mm.visible_instance_count = v._n
