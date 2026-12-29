@@ -5,7 +5,7 @@ extends Control
 
 signal closed
 
-const TOOLS := [["feed", "Feed"], ["clean", "Clean"], ["egg", "Place egg"], ["shop", "Decorations"], ["wear", "Wardrobe"], ["fish", "Fish"], ["diary", "Diary"], ["guide", "Guide"]]
+const TOOLS := [["feed", "Feed"], ["clean", "Clean"], ["egg", "Place egg"], ["shop", "Decorations"], ["wear", "Wardrobe"], ["stocks", "Stocks"], ["fish", "Fish"], ["diary", "Diary"], ["guide", "Guide"]]
 const WHY_NOT := "Only a bigger tank would hold more."
 
 var sim: AquaSim
@@ -33,6 +33,7 @@ var _card_box: VBoxContainer
 var _card_dress: Button
 var _card_for := 0
 var _toasts := VBoxContainer.new()
+var exchange := Exchange.new()
 var _title := Label.new()
 var _under := Label.new()
 var _naming := PanelContainer.new()
@@ -55,6 +56,12 @@ func _ready() -> void:
 	_make_tools()
 	_make_side()
 	_make_card()
+	exchange.dealt.connect(func(got: float):
+		audio.sfx("ammo" if got < 0 else "armor", null, 0.8, 1.0 if got < 0 else 1.2)
+		save()
+		refresh())
+	add_child(exchange)
+	exchange.hide()
 	_make_naming()
 	hide()
 
@@ -73,6 +80,8 @@ func open(arena_fish: Array[ArrayMesh], into: Node) -> void:
 	var gone := now - sim.at if sim.at > 0 else 0.0
 	view.arena_fish = arena_fish
 	view.sim = sim
+	exchange.sim = sim
+	var shares := sim.market.worth()
 	if view.get_parent() == null:
 		into.add_child(view)
 	view.show()
@@ -103,6 +112,11 @@ func open(arena_fish: Array[ArrayMesh], into: Node) -> void:
 		earned += sim.tips[k]
 	if earned >= 1:
 		toast("Your happy fish earned %d doubloons." % int(earned), Ui.TIN, 9)
+	if shares > 0 and gone > 15 * AquaData.MINUTE:
+		var now_worth := sim.market.worth()
+		toast("Your shares went %s from %d to %d doubloons." % ["up" if now_worth >= shares else "down", int(shares), int(now_worth)], Exchange.UP if now_worth >= shares else Exchange.DOWN, 9)
+	_pay_day()
+	sim.market.headlines.clear()
 	sim.tips.clear()
 	sim.events.clear()
 	for f in sim.fish: # a fish that hatched and was never named, because the game was closed
@@ -349,6 +363,11 @@ func _pick(id: String) -> void:
 	_open = id
 	view.tool_ = id if id in ["feed", "clean"] else ""
 	view.wiping = false
+	exchange.visible = id == "stocks"
+	_toasts.modulate.a = 0.0 if exchange.visible else 1.0 # they would cover the list
+	if exchange.visible:
+		_look_at(0)
+		exchange.refresh()
 	_side.visible = id in ["shop", "wear", "fish", "diary", "guide"]
 	if view.tool_ != "":
 		_look_at(0)
@@ -572,6 +591,7 @@ func _guide() -> void:
 		["Food", "Fish are hungry again after a day and starving after two. A fish that is not hungry is fully grown after about an hour. Food that nobody eats rots."],
 		["Doubloons", "Every happy fish earns some every ten minutes, also while the game is closed. Every pellet a hungry fish eats pays as well. Big, rare and special fish bring in the most."],
 		["Wardrobe", "Hats, glasses and trails. Click a fish, then Dress up. You buy a thing once and all of your fish can wear it, in the tank and in the arena."],
+		["Stocks", "Buy shares of eight companies for doubloons and sell them for more, or for less. Prices never stop moving, also while the game is closed. Headlines move them most, but about one in four turns out to be wrong. Some companies pay their owners every six hours. The broker keeps 1% of every deal."],
 		["Cleaning", "Fish make droppings and the glass turns green. In a dirty tank they get unhappy, then ill."],
 		["Friends and enemies", "Some kinds like each other and some cannot stand each other, and every two fish also have their own chemistry. Enemies fight. Click a fish to see how it gets along."],
 		["Couples", "Two grown fish who like each other enough bond for life. If they are happy they lay eggs of their own."],
@@ -881,8 +901,21 @@ func tick(dt: float) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if over == self else Input.MOUSE_MODE_VISIBLE
 
 
+func _pay_day() -> void:
+	if sim.market.dividends >= 0.05:
+		toast("Dividends: %.1f doubloons." % sim.market.dividends, Ui.TIN, 7)
+	sim.market.dividends = 0.0
+
+
 # the tank acts out what the simulation has decided
 func _react() -> void:
+	exchange.refresh()
+	for q in sim.market.headlines:
+		if sim.market.shares.has(q[0]) or exchange.visible:
+			audio.sfx("medal", null, 0.5, 1.3)
+			toast("News: %s." % q[1], Ui.TIN, 8)
+	sim.market.headlines.clear()
+	_pay_day()
 	for id in sim.tips:
 		var f := sim.by_id(id)
 		if f.is_empty():

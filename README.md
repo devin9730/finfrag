@@ -36,6 +36,12 @@ while the game is closed.
 
 All odds, prices and times are in `aquarium/aqua_data.gd`.
 
+## The Fish Exchange
+
+The button Stocks in the aquarium opens a stock market for doubloons with eight made-up companies. Prices move every half
+minute, also while the game is closed, and headlines push them about. The state of the dice is saved with the prices, so
+loading the game again does not bring other luck. Everything is in `aquarium/market.gd`, its screen in `exchange.gd`.
+
 ## Hats, glasses and trails
 
 Doubloons also buy ten hats, five pairs of glasses and six trails. Each is bought once and then fits every fish: in the

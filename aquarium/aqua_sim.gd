@@ -25,6 +25,7 @@ var lost: Array = [] # {name, sp, var, why, at}
 var next_id := 1
 var at := 0.0 # the time up to which everything has been worked out
 var fresh := true # never opened
+var market := Market.new()
 var seen := {} # species ever hatched, with their variants
 
 var events: Array = []
@@ -202,6 +203,13 @@ func buy_wear(kind: String, id: String) -> bool:
 	coins -= i.cost
 	wardrobe.append(Wardrobe.key(kind, id))
 	return true
+
+
+# buys n shares of a company, or sells when n is below zero. Returns what came in, or below zero what was spent
+func trade(i: int, n: int) -> float:
+	var got := market.deal(i, n, coins)
+	coins = maxf(0, coins + got)
+	return got
 
 
 static func outfit(f: Dictionary) -> Dictionary:
@@ -403,6 +411,7 @@ func _note(text: String) -> void:
 
 # works out everything from the last save until now
 func catch_up(now: float) -> void:
+	coins += market.catch_up(now)
 	if at <= 0 or now < at: # the first time, or the computer's clock was turned back
 		at = now
 		return
@@ -484,7 +493,7 @@ func step(dt: float) -> void:
 func pack() -> Dictionary:
 	return {
 		"version": VERSION, "at": at, "fresh": fresh, "coins": coins, "stored": stored, "next_id": next_id, "fish": fish, "eggs": eggs,
-		"decor": decor, "owned": owned, "wardrobe": wardrobe, "poops": poops, "algae": Array(algae), "bonds": bonds, "diary": diary, "lost": lost, "seen": seen,
+		"decor": decor, "owned": owned, "wardrobe": wardrobe, "poops": poops, "algae": Array(algae), "bonds": bonds, "diary": diary, "lost": lost, "seen": seen, "market": market.pack(),
 	}
 
 
@@ -562,6 +571,8 @@ func _unpack(v: Dictionary) -> void:
 		diary.append([float(q[0]), str(q[1])])
 	lost = v.get("lost", [])
 	seen = v.get("seen", {})
+	if v.get("market") is Dictionary:
+		market.unpack(v.market)
 
 
 static func _fill(o: Dictionary, q: Dictionary) -> void:
