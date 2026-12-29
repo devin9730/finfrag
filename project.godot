@@ -44,6 +44,10 @@ fin_raw={
 "type": "float",
 "value": 1.0
 }
+fin_dim={
+"type": "float",
+"value": 1.0
+}
 fin_dark={
 "type": "float",
 "value": 0.0

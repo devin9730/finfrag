@@ -25,6 +25,9 @@ var rocks = null
 var marb = null
 var lim = null
 var tall := 12.0 # bots plan no higher than this
+var reach := 39.0 # and no further than this from the middle. The most is 94
+var grain := 1.25 # how finely light is worked out, in metres
+var lairs := [] # where the hunter comes from
 
 
 func b(x, y, z, x2, y2, z2, m = null, ghost = null):
@@ -44,6 +47,24 @@ func drum(x, z, r, y, y2):
 
 func vent(p, h, count = 20.0, w = 0.4, s = 0.12, c = [0.8, 1.0, 1.0]):
 	vents.append({"p": p, "h": h, "n": int(count), "w": w, "s": s, "c": c})
+
+
+# a wall along x or z with holes in it: [middle, half its width, bottom, top], in order and apart from each other.
+# from and to are its ends, a and b its two sides
+func wall(along_x, from, to, a, b2, y0, y1, m, holes = []):
+	var put := func(p, q, lo, hi):
+		if q - p > 0.01 and hi - lo > 0.01:
+			if along_x:
+				b(p, lo, a, q, hi, b2, m)
+			else:
+				b(a, lo, p, b2, hi, q, m)
+	var at: float = from
+	for h in holes:
+		put.call(at, h[0] - h[1], y0, y1)
+		put.call(h[0] - h[1], h[0] + h[1], y0, h[2])
+		put.call(h[0] - h[1], h[0] + h[1], h[3], y1)
+		at = h[0] + h[1]
+	put.call(at, to, y0, y1)
 
 
 # builds one half; the other half is the same thing turned round

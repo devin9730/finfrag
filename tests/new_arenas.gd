@@ -3,8 +3,8 @@
 # Everything that lies about must be reachable from everywhere, and every spawn must be free.
 extends "res://tests/rules.gd"
 
-const GAMES := ["team"] # any of ffa, team, harpoon and race
-const WHICH := 8
+const GAMES := ["ffa"] # any of ffa, team, harpoon and race
+const WHICH := 10
 var views := {6: [
 	[Vector3(-14.5, 5.9, 0), Vector3(0, 0, 0)], [Vector3(14, 1.6, 11.5), Vector3(-6, 1, -4)], [Vector3(-8, 0.2, -4.5), Vector3(8, 0, 3)], [Vector3(19, 1.6, 11), Vector3(20, 1.2, -8)],
 	[Vector3(19.5, 6.1, 9), Vector3(-6, 1, -4)], [Vector3(-2, 1.6, 12), Vector3(-15, 2.5, -3)], [Vector3(1, -1.4, -5), Vector3(8, 1.5, 3)], [Vector3(-12.5, 1.6, -5.5), Vector3(6, 2, 8)],
@@ -14,10 +14,16 @@ var views := {6: [
 ], 8: [
 	[Vector3(-25.5, 9.8, 20.5), Vector3(0, 9, 0)], [Vector3(27, 1.6, 9.5), Vector3(0, 9, 0)], [Vector3(-14, 1.6, 15), Vector3(0, 9, -4)], [Vector3(-3, 13.4, 3), Vector3(3, 14, -10)],
 	[Vector3(3, 18.9, 4), Vector3(-6, 15, -40)], [Vector3(22, -1, -16), Vector3(16, 9, 10)], [Vector3(33.5, 14.6, 24), Vector3(0, 8, 0)], [Vector3(-12, 1.6, -29), Vector3(10, 5, -22)],
+], 9: [
+	[Vector3(-14, 8.6, 27), Vector3(2, 3, 0)], [Vector3(24, 1.6, 8), Vector3(0, 6, -6)], [Vector3(-10, 1.6, -11), Vector3(4, 3, 6)], [Vector3(-15, 1.6, 12), Vector3(-18, 1.2, 18)],
+	[Vector3(0, 11.2, -12), Vector3(0, 9, 4)], [Vector3(16, 1.6, 2.6), Vector3(21, 1, -6)], [Vector3(0, 1.6, -17.5), Vector3(0, 1.8, -28)], [Vector3(30, 12, -8), Vector3(-10, 4, 6)],
+], 10: [
+	[Vector3(-39, 8.6, 0), Vector3(0, 4, 0)], [Vector3(8, 1.6, 6.6), Vector3(-30, 3.5, 3)], [Vector3(-44, 8.4, 8), Vector3(-60, 1, -4)], [Vector3(-36, 1.6, 10.6), Vector3(-37, 1.2, 25)],
+	[Vector3(-8, 1.6, 28), Vector3(40, 1.4, 28)], [Vector3(44, 1.6, 3), Vector3(62, 4, -8)], [Vector3(24.8, 1.6, 31.2), Vector3(33, 1, 37)], [Vector3(36, 1.6, 10.8), Vector3(33, 1.2, 25)],
 ]}
 var v := View.new()
 var g := Match.new()
-const FIRST := 4 # 0 or 4: which four views come first
+const FIRST := 0 # 0 or 4: which four views come first
 var n := FIRST - 1
 var wait := 0.0
 var hold := 0.0

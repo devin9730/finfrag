@@ -260,6 +260,8 @@ func died(k: Swimmer, kind) -> void:
 		s = "The lava got you"
 	elif kind is String and kind == "eaten":
 		s = "You looked too long"
+	elif kind is String and kind == "dark":
+		s = "The dark got you"
 	centre(s, "Click to jump back in", 5)
 
 
@@ -307,7 +309,7 @@ func update(dt: float) -> void:
 	_vig.modulate.a = maxf(0.35 if e.hp < 30 and not e.dead else 0.0, _red)
 	_frenzy.modulate.a = 0.55 if e.fz > 0 and not e.dead else 0.0
 	var dark := game.world.dark
-	_dark.modulate.a = clampf(view.stare / 5, 0, 1) * 0.85 if dark else 0.0
+	_dark.modulate.a = clampf(view.stare / 5, 0, 1) * 0.85 if dark else view.dread * 0.65
 	_maw.modulate.a = clampf(view.maw, 0, 1) if dark else 0.0
 	_marks.queue_redraw()
 	_l.speed.text = "" if e.dead else "%d km/h" % roundi(Vector2(e.v.x, e.v.z).length() * 3.6)

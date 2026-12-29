@@ -114,12 +114,18 @@ func open(sheet: Dictionary) -> void:
 	for c in _table.get_children():
 		_table.remove_child(c)
 		c.queue_free()
-	for r in sheet.rows:
+	# with a crowd: the best eight in small letters, and you if you are not among them
+	var rows: Array = sheet.rows
+	var small := rows.size() > 8
+	if rows.size() > 10:
+		var mine := rows.filter(func(r): return r[1] and not r in rows.slice(0, 9))
+		rows = rows.slice(0, 9) + mine
+	for r in rows:
 		for i in 4:
 			var p := PanelContainer.new()
 			p.size_flags_horizontal = SIZE_EXPAND_FILL
-			p.add_theme_stylebox_override("panel", Ui.box(Color(1, 0.25, 0.1, 0.24) if r[1] else Color(0, 0, 0, 0), 0, Vector2(16, 1)))
-			var l := Ui.label(str(r[0][i]), 17 if r[2] else 20, Menu.ASH if r[2] else (Menu.HOT if r[1] else Menu.BONE))
+			p.add_theme_stylebox_override("panel", Ui.box(Color(1, 0.25, 0.1, 0.24) if r[1] else Color(0, 0, 0, 0), 0, Vector2(16, 0 if small else 1)))
+			var l := Ui.label(str(r[0][i]), (14 if r[2] else 15) if small else (17 if r[2] else 20), Menu.ASH if r[2] else (Menu.HOT if r[1] else Menu.BONE))
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
 			p.add_child(l)
 			_table.add_child(p)

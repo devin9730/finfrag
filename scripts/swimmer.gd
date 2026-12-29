@@ -90,6 +90,7 @@ var ai := Brain.new()
 
 
 class Brain:
+	var ran := false # from the thing in The Mall
 	var path: Array = []
 	var pi := 0
 	var gt := 0.0

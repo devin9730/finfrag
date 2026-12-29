@@ -383,6 +383,8 @@ func host_send(dt: float) -> void:
 		elif it.on:
 			dr.append([it.k, it.p])
 	var msg := {"t": "s", "T": game.t, "left": game.left, "e": rows, "sh": sh, "it": its, "dr": dr, "vt": _vote_msg()}
+	if game.hunter != null:
+		msg.hu = game.hunter.told()
 	for id in players:
 		var p: Dictionary = players[id]
 		if p.e == null:
@@ -434,6 +436,7 @@ func _guest_start(m: Dictionary) -> void:
 	game.cfg.limit = clampi(int(m.limit), 1, 999)
 	game.load_world(game.cfg.map, game.show != null and game.models)
 	game.world.items.resize(game.world.base_items)
+	game.wake_hunter()
 	game.on = true
 	game.over = false
 	game.vote = null
@@ -563,6 +566,8 @@ func _state(m: Dictionary) -> void:
 	_mine(m)
 	game.vote = null if m.vt == null else {"o": m.vt[0], "c": m.vt[1], "t": m.vt[2], "mo": m.vt[3], "mc": m.vt[4], "v": {}, "mv": {}, "more": m.vt[3] == null}
 	_state_shots(m.sh)
+	if game.hunter != null:
+		game.hunter.hear(m.get("hu"))
 	var w := game.world
 	w.items.resize(w.base_items)
 	for i in mini(w.base_items, m.it.size()):
@@ -691,6 +696,8 @@ func _weapon_fx(e: Swimmer, slot: int, ends: Array) -> void:
 func guest_step(dt: float) -> void:
 	game.t += dt
 	game.left = maxf(0, game.left - dt)
+	if game.hunter != null:
+		game.hunter.follow(dt)
 	var e := game.me
 	for o in game.ents:
 		o.flash = maxf(0, o.flash - dt)

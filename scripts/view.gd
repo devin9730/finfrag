@@ -24,6 +24,8 @@ var show_size := 1.0
 var now := 0.0
 var shake := 0.0
 var paused := false
+var dim := 1.0 # the lights of the arena. They go down when something wakes up in The Mall
+var dread := 0.0 # how near it is to you
 
 var cam := Camera3D.new()
 var eye := Vector3(0, 2, 0)
@@ -59,6 +61,7 @@ var _n := 0
 var _buf2 := PackedFloat32Array()
 var _n2 := 0
 var _specks: Array = []
+var _flakes := PackedVector3Array()
 var _amb := Vector3.ONE
 var _shown := {"p": Vector3.ZERO, "wig": 0.0, "t": 0.0}
 
@@ -99,6 +102,8 @@ func _ready() -> void:
 	_stream.material_override = _mat("res://shaders/stream.gdshader", 1)
 	_stream.extra_cull_margin = 1000
 	add_child(_stream)
+	for i in 420:
+		_flakes.append(Vector3(randf(), randf(), randf()))
 	for i in 70:
 		_specks.append([randf_range(-1, 1), randf(), randf_range(-1, 1), randf_range(0.02, 0.07)])
 	var layer := CanvasLayer.new()
@@ -204,7 +209,8 @@ func arena_loaded() -> void:
 	RenderingServer.global_shader_parameter_set("fin_fog", Vector3(w.fog.r, w.fog.g, w.fog.b))
 	RenderingServer.global_shader_parameter_set("fin_den", float(w.d.den))
 	RenderingServer.global_shader_parameter_set("fin_dark", 1.0 if w.dark else 0.0)
-	_sky.material_override.set_shader_parameter("scene", 2.0 if w.dark else (1.0 if w.d.has("shop") else 0.0))
+	_sky.material_override.set_shader_parameter("scene", 2.0 if w.dark else (1.0 if w.d.has("shop") else (3.0 if w.d.has("room") else 0.0)))
+	_dim(1.0)
 	clear_effects()
 	motes = []
 	jellies = []
@@ -216,6 +222,26 @@ func arena_loaded() -> void:
 	if w.dark and deep.is_empty():
 		DeepCreatures.make(deep)
 	_make_stream()
+
+
+func _dim(to: float) -> void:
+	dim = to
+	var w := game.world
+	RenderingServer.global_shader_parameter_set("fin_dim", dim)
+	RenderingServer.global_shader_parameter_set("fin_fog", Vector3(w.fog.r, w.fog.g, w.fog.b) * dim)
+
+
+# the lights go out, and flicker when it is near
+func _gloom(dt: float) -> void:
+	var h := game.hunter if game.on else null
+	dread = h.dread(eye) if h != null and not game.over else 0.0
+	var to := 1.0
+	if h != null and h.awake and not game.over:
+		to = 0.6 - 0.2 * dread
+		if dread > 0.05 and sin(now * 31) * sin(now * 17.3 + 1) > 1.05 - dread:
+			to *= 0.45
+	if absf(dim - to) > 0.002:
+		_dim(lerpf(dim, to, 1 - exp(-dt * (14.0 if dim < 0.7 else 2.5))) if dt > 0 else dim)
 
 
 func clear_effects() -> void:
@@ -512,7 +538,7 @@ func _light_on(e: Swimmer) -> Vector3:
 		l = l.min(Vector3.ONE * 1.7)
 		e.lit = l if e.lit_t < 0 else e.lit.lerp(l, 0.4)
 		e.lit_t = now
-	return e.lit
+	return e.lit * dim
 
 
 func draw(dt: float) -> void:
@@ -521,6 +547,7 @@ func draw(dt: float) -> void:
 	_start_pools()
 	_n = 0
 	_n2 = 0
+	_gloom(dt)
 	if game.world != null and game.world.mesh != null:
 		_aim_camera(dt)
 		_set_lights()
@@ -533,6 +560,10 @@ func draw(dt: float) -> void:
 				_draw_shown(dt)
 		if game.world.dark:
 			_draw_deep()
+		if game.on and game.hunter != null and game.hunter.out:
+			_draw_hunter()
+		if game.world.d.has("snow"):
+			_draw_snow()
 		_draw_effects()
 		if game.on and not game.me.dead and zoom < 0.6 and lunge <= 0:
 			_draw_hand()
@@ -612,6 +643,8 @@ func _set_lights() -> void:
 		q.sort_custom(by)
 		l.append_array(q.slice(0, maxi(3, 8 - l.size())))
 	l.sort_custom(by)
+	if game.on and game.hunter != null and game.hunter.out: # it swallows the light around it
+		l.insert(0, [game.hunter.p, 13.0, Vector3(-0.55, -0.55, -0.5)])
 	for i in 8:
 		var p := Vector4.ZERO
 		var c := Vector4.ZERO
@@ -624,7 +657,7 @@ func _set_lights() -> void:
 
 func _draw_arena() -> void:
 	var w := game.world
-	_amb = w.amb * 1.5 + Vector3.ONE * (0.06 if w.dark else 0.35)
+	_amb = (w.amb * 1.5 + Vector3.ONE * (0.06 if w.dark else 0.35)) * dim
 	model(w.deco, Transform3D.IDENTITY, _amb, {"wig": Vector4(0, 0, 0, 0.35)})
 	if w.lava != null:
 		model(w.lava, Transform3D.IDENTITY, Vector3.ONE, {"tint": Vector4(0.3, 0.02, 0, 0.13 + 0.13 * sin(now * 1.7) * sin(now * 0.63))})
@@ -834,6 +867,56 @@ func _draw_effects() -> void:
 		var x: float = eye.x + wrapf(b[0] * 26 - eye.x, -26, 26) + sin(now + b[1] * 9) * 0.2
 		var z: float = eye.z + wrapf(b[2] * 26 - eye.z, -26, 26)
 		sprite(Vector3(x, eye.y - 7 + fposmod(b[1] * 20 + now * (0.4 + b[3] * 9) - eye.y, 20) * 0.8, z), b[3], Color(0.7, 0.95, 1), 0.16 if game.world.dark else 0.6, 1)
+
+
+# snow that falls everywhere but under a roof
+func _draw_snow() -> void:
+	var w := game.world
+	for i in _flakes.size():
+		var b: Vector3 = _flakes[i]
+		var x := eye.x + wrapf(b.x * 34 + now * 0.5 - eye.x, -17, 17) + sin(now * 0.7 + i) * 0.4
+		var z := eye.z + wrapf(b.z * 34 + sin(now * 0.05) * 4 - eye.z, -17, 17) + cos(now * 0.6 + i * 1.7) * 0.4
+		var y := eye.y + wrapf(b.y * 18 - now * (0.7 + 0.5 * fposmod(b.x * 7, 1)) - eye.y, -7, 11)
+		if y > w.roof_at(x, z):
+			sprite(Vector3(x, y, z), 0.035 + 0.035 * fposmod(b.z * 9, 1), Color(0.95, 0.98, 1), 0.95, 2)
+
+
+# The Undertow: a head with too many teeth in a cloud that swallows light, and arms of smoke behind it
+func _draw_hunter() -> void:
+	var h := game.hunter
+	if deep.is_empty():
+		DeepCreatures.make(deep)
+	var f := _facing(h.p, eye)
+	var near := dread
+	var at := h.p + Vector3(0, 0.25 + 0.12 * sin(now * 1.7), 0)
+	var root := place(at, f.x + 0.12 * sin(now * 0.9), clampf(f.y, -0.5, 0.5), 0.1 * sin(now * 1.3), Vector3(0.72, 0.95, 0.72))
+	var o := {"nofog": 1.0, "tint": Vector4(0.004, 0.003, 0.008, 0.85 - 0.4 * near)}
+	var amb := Vector3(0.5, 0.42, 0.45)
+	var open := 0.22 + 0.5 * near + 0.1 * sin(now * 5)
+	var toward := (eye - at).normalized()
+	var side := toward.cross(Vector3.UP).normalized()
+	# the cloud, behind the face as you see it
+	for i in 34:
+		var a := i * 2.4 + now * (0.35 + 0.02 * i)
+		var r := 0.35 + 0.95 * fposmod(i * 0.618, 1.0)
+		var q := at - toward * (0.55 + 0.4 * sin(a * 0.7)) + side * cos(a) * r + Vector3(0, sin(a) * r * 1.15 - 0.1, 0)
+		sprite(q, 0.85 + 0.35 * sin(i + now * 0.9), Color(0.006, 0.004, 0.012), 0.72, 2)
+	for i in 9: # arms that trail after it and feel along floor and ceiling
+		var a := i * TAU / 9 + 0.3 * sin(now * 0.8 + i)
+		var last := at - toward * 0.4
+		for j in range(1, 9):
+			var l := j * 0.42
+			var q := at - toward * (0.4 + l * 0.35) - h.v * 0.03 * j + side * cos(a + 0.25 * sin(now * 2 - j * 0.6 + i)) * l + Vector3(0, sin(a + 0.25 * cos(now * 1.7 - j * 0.6 + i)) * l * 0.8, 0)
+			sprite(last.lerp(q, 0.5), 0.34 - 0.024 * j, Color(0.004, 0.003, 0.008), 0.95, 2)
+			sprite(q, 0.32 - 0.026 * j, Color(0.004, 0.003, 0.008), 0.95, 2)
+			last = q
+	model(deep.head, root, amb, o)
+	model(deep.jaw, root * place(Vector3(0, -0.05, 0.35), 0, -open) * place(Vector3(0, 0.05, -0.35)), amb, o)
+	for s in [-1.0, 1.0]:
+		var e: Vector3 = root * Vector3(s * 0.42, 0.38, -0.98)
+		var g := _facing(e, eye)
+		model(deep.eye, place(e, g.x, g.y, 0, Vector3.ONE * (0.12 if s > 0 else 0.1)), Vector3.ONE, {"nofog": 1.0})
+		sprite(e + toward * 0.12, 0.42, Color(1, 0.85, 0.6), 0.3 + 0.25 * near)
 
 
 # ---------- The Bottom ----------

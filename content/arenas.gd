@@ -14,6 +14,8 @@ static func list() -> Array:
 		{"name": "The Pool", "note": "A swimming hall with a deep end, a slide and changing rooms. Made for 4 fish.", "fog": "#6fc4cc", "den": 0.006, "amb": [0.5, 0.55, 0.56], "sun": [0.85, 0.8, 0.62], "build": ArenaThePool.build_the_pool},
 		{"name": "The Rapture", "note": "A drowned city of brass and neon: four halls, two floors and glass tunnels. Made for 8 fish.", "fog": "#0f4650", "den": 0.0105, "amb": [0.21, 0.27, 0.28], "sun": [0, 0, 0], "build": ArenaTheRapture.build_the_rapture},
 		{"name": "The Lost City", "note": "Atlantis, from the canals up to the temple roof. Seven floors and a lot of launch pads. Made for 8 fish.", "fog": "#2a8f9c", "den": 0.0085, "amb": [0.34, 0.41, 0.43], "sun": [0.95, 0.88, 0.66], "build": ArenaTheLostCity.build_the_lost_city},
+		{"name": "The Globe", "note": "A Christmas village in a snow globe, on a table in somebody's living room. Made for 6 fish.", "fog": "#2b4270", "den": 0.006, "amb": [0.27, 0.31, 0.44], "sun": [0.36, 0.42, 0.6], "room": 1, "snow": 1, "build": ArenaTheGlobe.build_the_globe},
+		{"name": "The Mall", "note": "It is 1986 and the mall is enormous. 26 shops, a food court and long corridors behind them. Be done in three minutes. Made for 12 fish.", "fog": "#2a1c40", "den": 0.0085, "amb": [0.15, 0.145, 0.18], "sun": [0, 0, 0], "hunter": 180.0, "build": ArenaTheMall.build_the_mall},
 	]
 
 
@@ -21,4 +23,5 @@ static func list() -> Array:
 # fog and den are the colour and thickness of the water, amb is the light everywhere and sun the light from above.
 # shop puts the pet shop outside, and dark turns the sky and the shine on rocks off. Boxes made with k.b are
 # solid and drawn; k.body is solid but drawn by the models in k.deco.
-# Keep every arena within 39 metres of the middle, because bots plan no further than that.
+# room puts a living room outside, snow lets it snow, and hunter is after how many seconds something wakes up.
+# Bots plan 39 metres from the middle and no further, unless k.reach says otherwise.

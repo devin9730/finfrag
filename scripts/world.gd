@@ -24,6 +24,7 @@ var pads: Array = [] # {p, t, v, T}
 var teles: Array = [] # {p, t, y}
 var cracks: Array = [] # {a, b, w}
 var lights: Array = [] # [position, colour, radius]
+var hunter := 0.0 # after how many seconds something wakes up, or 0 for never
 
 var mesh: ArrayMesh
 var deco: ArrayMesh
@@ -38,6 +39,8 @@ var _solid: Array[PackedInt32Array] = []
 var _lit: Array[PackedInt32Array] = []
 var _near: Array[PackedInt32Array] = []
 var _inside: Array[PackedInt32Array] = []
+var _lamps: Array[PackedInt32Array] = [] # which lights reach a cell
+var _roofs := {}
 
 # what the last trace() hit
 var hit := -1
@@ -68,6 +71,7 @@ func load_arena(i: int, with_models := true) -> void:
 	kit = ArenaKit.new()
 	d.build.call(kit)
 	dark = d.has("dark")
+	hunter = d.get("hunter", 0.0)
 	abyss = kit.abyss > 0
 	fog = Color.html(d.fog)
 	amb = v3(d.amb)
@@ -87,6 +91,7 @@ func load_arena(i: int, with_models := true) -> void:
 		items.append({"k": it.k, "p": v3(it.p), "on": true, "t": 0.0, "drop": 0.0, "node": -1})
 	base_items = items.size()
 	_make_boxes()
+	_sort_lights()
 	if with_models:
 		_bake()
 		var m := MB.new()
@@ -137,6 +142,25 @@ func _put(grid: Array[PackedInt32Array], n: int, grow: float) -> void:
 	for i in range(clampi(int(floorf((a.x - grow) / CELL)) + CELLS / 2, 0, CELLS - 1), clampi(int(floorf((b.x + grow) / CELL)) + CELLS / 2, 0, CELLS - 1) + 1):
 		for j in range(clampi(int(floorf((a.z - grow) / CELL)) + CELLS / 2, 0, CELLS - 1), clampi(int(floorf((b.z + grow) / CELL)) + CELLS / 2, 0, CELLS - 1) + 1):
 			grid[i * CELLS + j].append(n)
+
+
+func _sort_lights() -> void:
+	_lamps.resize(CELLS * CELLS)
+	for n in lights.size():
+		var p: Vector3 = lights[n][0]
+		var r: float = lights[n][2]
+		for i in range(clampi(int(floorf((p.x - r) / CELL)) + CELLS / 2, 0, CELLS - 1), clampi(int(floorf((p.x + r) / CELL)) + CELLS / 2, 0, CELLS - 1) + 1):
+			for j in range(clampi(int(floorf((p.z - r) / CELL)) + CELLS / 2, 0, CELLS - 1), clampi(int(floorf((p.z + r) / CELL)) + CELLS / 2, 0, CELLS - 1) + 1):
+				_lamps[i * CELLS + j].append(n)
+
+
+# how high the topmost thing over this square metre is, so that snow does not fall into houses
+func roof_at(x: float, z: float) -> float:
+	var k := Vector2i(floori(x), floori(z))
+	if not _roofs.has(k):
+		var r := _ray(Vector3(k.x + 0.5, 60, k.y + 0.5), Vector3.DOWN, 80, _lit)
+		_roofs[k] = 60 - r.x
+	return _roofs[k]
 
 
 # the first solid box a fish standing at p would be stuck in, or -1
@@ -250,7 +274,8 @@ func light_at(p: Vector3, n := Vector3.ZERO) -> Vector3:
 	var nd := 0.7 if free else maxf(0.0, n.dot(SUN))
 	if nd > 0.0 and sun != Vector3.ZERO and _ray(p, SUN, 40.0, _lit).y < 0:
 		r += sun * (nd * 0.75)
-	for l in lights:
+	for i in _lamps[_cell(p.x, p.z)]:
+		var l: Array = lights[i]
 		var v: Vector3 = l[0] - p
 		var q := v.length()
 		if q > l[2] or q < 1e-6:
@@ -334,8 +359,8 @@ func _bake_box(b: int, out: Array) -> void:
 			var v := (ax + 2) % 3
 			var n := Vector3.ZERO
 			n[ax] = s
-			var nu := maxi(1, ceili((z[u] - a[u]) / 1.25))
-			var nv := maxi(1, ceili((z[v] - a[v]) / 1.25))
+			var nu := maxi(1, ceili((z[u] - a[u]) / kit.grain))
+			var nv := maxi(1, ceili((z[v] - a[v]) / kit.grain))
 			var pts := PackedVector3Array()
 			var cols := PackedVector3Array()
 			var hid := PackedByteArray()
@@ -383,8 +408,9 @@ func _bake_box(b: int, out: Array) -> void:
 
 func _build_nav() -> void:
 	var lists: Array = []
-	for i in range(-26, 27):
-		for j in range(-26, 27):
+	var far := int(kit.reach / NAV_STEP)
+	for i in range(-far, far + 1):
+		for j in range(-far, far + 1):
 			var x := i * NAV_STEP
 			var z := j * NAV_STEP
 			if kit.lim != null and (absf(x) > kit.lim or absf(z) > kit.lim):
@@ -497,8 +523,9 @@ func _nav_dist(n: Vector3, p: Vector3) -> float:
 	return Vector2(n.x - p.x, n.z - p.z).length() + absf(dy) * (5.0 if dy > 0.8 else 2.0)
 
 
-# distances from one place to everywhere, with the way back. Only reads, so bots can ask from another thread
-func flood(src: int) -> Array:
+# distances from one place to everywhere, with the way back. Only reads, so bots can ask from another thread.
+# It can stop early: most metres away, or once it has the way to goal
+func flood(src: int, most := 1e9, goal := -1) -> Array:
 	var n := nav.size()
 	var dist := PackedFloat32Array()
 	dist.resize(n)
@@ -513,7 +540,7 @@ func flood(src: int) -> Array:
 	# places wait in rows by distance, one row for each metre
 	var rows: Array[PackedInt32Array] = [PackedInt32Array([src])]
 	var r := 0
-	while r < rows.size():
+	while r < rows.size() and r <= most and (goal < 0 or dist[goal] >= r):
 		var k := 0
 		while k < rows[r].size():
 			var i := rows[r][k]
@@ -534,6 +561,11 @@ func flood(src: int) -> Array:
 					rows[row].append(to)
 		r += 1
 	return [dist, prev, edge, src]
+
+
+# how far a bot looks round for something to do. The whole of a very large arena would take too long to work out
+func sight() -> float:
+	return 1e9 if nav.size() < 4000 else 50.0
 
 
 # steps from a flood's start to t: {n: place, k: kind, p: pad or teleporter}

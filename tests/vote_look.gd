@@ -44,6 +44,9 @@ func end_one(mode: String, bots: int) -> void:
 	_grab(true)
 	for e in game.ents:
 		e.frags = randi() % 15
+		if bots > 5 and e != game.me: # twelve fish take too long to draw here
+			e.dead = true
+			e.rt = 99
 	game.me.frags = 20 if mode != "race" else 8
 	game.end_match()
 
@@ -51,7 +54,7 @@ func end_one(mode: String, bots: int) -> void:
 var plan := [
 	[0.6, func():
 		view.screen(false, 0.25)
-		end_one("ffa", 3)
+		end_one("ffa", 11)
 		check("the mouse is caught while playing", Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)],
 	[2.2, func():
 		check("free once the scores are up", finish.visible and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
@@ -71,8 +74,8 @@ var plan := [
 		press(KEY_1)
 		press(KEY_R)
 		check("keys work too", finish.my_vote == 0 and finish.my_mode == 3, [finish.my_vote, finish.my_mode])
-		press(KEY_9)
-		check("a number that is not there does nothing", finish.my_vote == 0)
+		press(KEY_0)
+		check("0 is the tenth map", finish.my_vote == 10, finish.my_vote)
 		press(KEY_6)
 		press(KEY_W)
 		check("both changed again", finish.my_vote == 6 and finish.my_mode == 1, [finish.my_vote, finish.my_mode])],
@@ -84,7 +87,7 @@ var plan := [
 		check("leaving goes back to the menu", menu.visible and not finish.visible and not hud.visible)
 		end_one("race", 3)],
 	[8.2, func():
-		check("no mode between the rounds of a race", finish.visible and finish._rows.all(func(q): return not q[3]) and finish._rows.size() == 6)
+		check("no mode between the rounds of a race", finish.visible and finish._rows.all(func(q): return not q[3]) and finish._rows.size() == 10)
 		print("wrong: ", bad)],
 ]
 

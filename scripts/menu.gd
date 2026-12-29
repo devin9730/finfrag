@@ -455,7 +455,7 @@ func _make_fight() -> void:
 	_note.custom_minimum_size.y = 46
 	v.add_child(_note)
 	_row(v, "Mode", _choice("mode", MODE_NAMES, Match.MODES.map(func(m): return m[0]), set_up.mode, func(x): _picked("mode", x)))
-	_row(v, "Rivals", _choice("bots", range(1, 8).map(func(i): return str(i)), range(1, 8), set_up.bots, func(x): _picked("bots", x)))
+	_row(v, "Rivals", _choice("bots", range(1, 12).map(func(i): return str(i)), range(1, 12), set_up.bots, func(x): _picked("bots", x)))
 	var skills := []
 	for i in 4:
 		skills.append("%s (%s)" % [Match.SKILLS[i].n, SKILL_NOTES[i]])

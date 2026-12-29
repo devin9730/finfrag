@@ -3,7 +3,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 #include "common.gdshaderinc"
 
-uniform float scene = 0.0; // 0 water, 1 pet shop, 2 darkness
+uniform float scene = 0.0; // 0 water, 1 pet shop, 2 darkness, 3 a living room at Christmas
 varying vec3 d;
 
 void vertex() {
@@ -35,16 +35,73 @@ vec3 shop(vec3 ro,vec3 v){v+=.0032*vec3(sin(v.y*41.+fin_now*.9),sin(v.x*37.-fin_
  for(int i=0;i<2;i++){float sd=i==0?1.:-1.;if(v.z*sd<=.001)continue;float z=i==0?66.:-70.,tt=(z-ro.z)/v.z;if(tt>t)continue;vec3 q=ro+v*tt;float g=q.y-F,mk=i==0?(bx(q.x,-104.,-22.,2.2)+bx(q.x,22.,104.,2.2))*(1.-smoothstep(30.5,33.5,g)):bx(q.x,-46.,46.,2.2)*(1.-smoothstep(17.,20.,g));c=mix(c,shelf(vec2(q.x+200.,g),1.+float(i),s),mk);
   float px=(i==0?92.:-70.)*sin(fin_now*(i==0?.045:.03)+float(i)*2.);float pm=person(vec2(q.x-px,g));vec3 pc=g>28.5?(i==0?vec3(.55,.38,.28):vec3(.82,.62,.5)):(i==0?vec3(.2,.32,.5):vec3(.62,.24,.3));c=mix(c,pc,pm*.92);}
  float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,.86);return mix(c,fin_fog*1.2,.15)*.98;}
+// the snow globe stands on a table in this room. Everything outside is large, warm and a little out of focus
+vec3 room(vec3 v) {
+	vec3 iv = 1.0 / (abs(v) + 1e-4);
+	vec3 R = vec3(200.0, 0.0, 170.0);
+	float ty = v.y < 0.0 ? 60.0 * iv.y : 150.0 * iv.y, tx = R.x * iv.x, tz = R.z * iv.z, t = min(min(tx, tz), ty);
+	vec3 q = v * t, c;
+	float y = q.y + 60.0, fire = 0.85 + 0.15 * sin(fin_now * 7.0) * sin(fin_now * 4.3);
+	if (t == ty) {
+		c = v.y > 0.0 ? vec3(0.2, 0.13, 0.09) : mix(vec3(0.3, 0.05, 0.05), vec3(0.42, 0.24, 0.1), step(0.5, fract(length(q.xz) / 46.0))) * smoothstep(210.0, 60.0, length(q.xz));
+	} else {
+		float a = t == tz ? q.x * sign(v.z) : -q.z * sign(v.x) + 500.0;
+		c = mix(vec3(0.13, 0.2, 0.15), vec3(0.17, 0.25, 0.18), smoothstep(-0.3, 0.3, sin(a * 0.32)));
+		c = mix(c, vec3(0.24, 0.13, 0.07), 1.0 - smoothstep(38.0, 42.0, y));
+		c *= 0.75;
+		if (t == tz && v.z < 0.0) { // the fireplace with stockings
+			float x = q.x;
+			float b = bx(x, -58.0, 58.0, 2.0) * (1.0 - smoothstep(92.0, 95.0, y));
+			c = mix(c, vec3(0.42, 0.17, 0.12) * (0.75 + 0.25 * step(0.2, fract(y / 7.0))), b);
+			float o = bx(x, -34.0, 34.0, 2.5) * (1.0 - smoothstep(48.0, 60.0, y + x * x * 0.012));
+			float fl = smoothstep(46.0, 4.0, y + abs(x) * 0.7 + 9.0 * sin(x * 0.2 + fin_now * 5.0) + 6.0 * sin(x * 0.43 - fin_now * 7.0));
+			c = mix(c, vec3(0.05, 0.02, 0.01) + vec3(1.5, 0.6, 0.12) * fl * fire, o);
+			c = mix(c, vec3(0.5, 0.3, 0.16), bx(x, -66.0, 66.0, 2.0) * bx(y, 92.0, 99.0, 1.5));
+			for (int i = 0; i < 4; i++) {
+				float sx = -42.0 + float(i) * 28.0;
+				c = mix(c, i % 2 == 0 ? vec3(0.75, 0.08, 0.08) : vec3(0.1, 0.45, 0.2), bx(x, sx - 4.0, sx + 4.0, 1.5) * bx(y, 70.0, 90.0, 2.0));
+				c = mix(c, vec3(0.9), bx(x, sx - 5.0, sx + 5.0, 1.5) * bx(y, 85.0, 91.0, 1.5));
+			}
+		} else if (t == tz) { // windows with the night outside
+			float w = bx(abs(q.x), 24.0, 92.0, 2.0) * bx(y, 50.0, 140.0, 2.0);
+			vec3 n = mix(vec3(0.06, 0.1, 0.24), vec3(0.14, 0.2, 0.38), smoothstep(150.0, 50.0, y));
+			n += vec3(0.8, 0.85, 1.0) * (1.0 - smoothstep(9.0, 12.0, length(vec2(q.x - 62.0, y - 112.0))));
+			n = mix(n, vec3(0.5, 0.33, 0.2), max(bx(abs(q.x), 56.0, 60.0, 1.0), bx(y, 92.0, 96.0, 1.0)));
+			c = mix(c, n, w);
+		} else if (v.x > 0.0) { // a sofa and a lamp
+			c = mix(c, vec3(0.5, 0.2, 0.17), bx(q.z, -100.0, 40.0, 6.0) * (1.0 - smoothstep(46.0, 54.0, y)));
+			c += vec3(1.0, 0.7, 0.35) * 0.9 * exp(-length(vec2(q.z - 80.0, y - 88.0)) * 0.03);
+			c = mix(c, vec3(1.3, 1.05, 0.7), bx(q.z, 66.0 + (y - 76.0) * 0.2, 94.0 - (y - 76.0) * 0.2, 2.0) * bx(y, 76.0, 104.0, 2.0));
+		} else { // the big tree, with lights out of focus
+			float x = q.z, wd = max(0.0, (178.0 - y) * 0.5 - mod(y, 30.0) * 0.35);
+			float tr = 1.0 - smoothstep(wd - 5.0, wd + 5.0, abs(x));
+			vec3 g = vec3(0.04, 0.16, 0.08) * (0.7 + 0.5 * sin(x * 0.5 + y * 0.7) * sin(y * 0.4));
+			vec2 k = vec2(x, y) / 15.0, b = floor(k);
+			float i = hh(b.x * 7.1 + b.y * 13.7), l = length(fract(k) - 0.5 - (vec2(i, hh(i * 9.0)) - 0.5) * 0.5);
+			vec3 lc = i < 0.25 ? vec3(1.2, 0.25, 0.2) : i < 0.5 ? vec3(1.2, 0.9, 0.35) : i < 0.75 ? vec3(0.3, 0.7, 1.2) : vec3(0.4, 1.1, 0.4);
+			g += lc * smoothstep(0.34, 0.2, l) * (0.65 + 0.35 * sin(fin_now * 1.6 + i * 40.0));
+			c = mix(c, g, tr * step(12.0, y));
+			c = mix(c, vec3(0.75, 0.15, 0.15), bx(x, 26.0, 58.0, 2.0) * (1.0 - smoothstep(20.0, 23.0, y)));
+			c = mix(c, vec3(0.2, 0.35, 0.7), bx(x, -62.0, -30.0, 2.0) * (1.0 - smoothstep(26.0, 29.0, y)));
+			c = mix(c, vec3(0.95, 0.8, 0.3), max(bx(x, 40.0, 44.0, 1.0) * (1.0 - smoothstep(20.0, 23.0, y)), bx(x, -48.0, -44.0, 1.0) * (1.0 - smoothstep(26.0, 29.0, y))));
+		}
+	}
+	c += vec3(0.5, 0.2, 0.06) * 0.35 * fire * max(0.0, -v.z);
+	return c;
+}
+
 void fragment() {
 	vec3 v = normalize(d);
 	vec3 o;
-	if (scene > 1.5) {
+	if (scene > 2.5) {
+		o = room(v);
+	} else if (scene > 1.5) {
 		o = fin_fog * (0.6 + 0.4 * clamp(v.y, 0.0, 1.0));
 	} else if (scene > 0.5) {
 		o = shop(CAMERA_POSITION_WORLD, v);
 	} else {
 vec3 c=fin_fog*(1.+clamp(v.y,-.7,1.)*.5);if(v.y>.02){vec2 q=v.xz/(v.y+.12);float s=ca(q*1.4,fin_now*.7)*smoothstep(.05,.7,v.y);c+=s*fin_fog*1.6;c+=pow(max(0.,dot(v,normalize(vec3(.35,.85,.3)))),9.)*vec3(.35,.5,.45);
-float ray=sin(atan(v.x-.35,v.z-.3)*17.+sin(fin_now*.2)*2.)*.5+.5;c+=ray*ray*fin_fog*.35*smoothstep(.1,.8,v.y);}o = c;
+float ray=sin(atan(v.x-.35,v.z-.3)*17.+sin(fin_now*.2)*2.)*.5+.5;c+=ray*ray*fin_fog*.35*smoothstep(.1,.8,v.y);}o = c * fin_dim;
 	}
 	ALBEDO = lin(o);
 }

@@ -34,6 +34,7 @@ var my_wear := {} # what your fish has on
 var show = null
 var net = null
 var world: World
+var hunter: Hunter = null # what wakes up in The Mall
 var fish: Array = FishData.list()
 
 var on := false
@@ -195,6 +196,7 @@ func start(keep := false) -> void:
 	first = true
 	warned = 0
 	vote = null
+	wake_hunter()
 	if keep:
 		for e in ents:
 			e.frags = 0
@@ -236,6 +238,10 @@ func start(keep := false) -> void:
 	for e in ents:
 		spawn(e)
 	tell_show("match_started")
+
+
+func wake_hunter() -> void:
+	hunter = Hunter.new() if world.hunter > 0 else null
 
 
 func stop() -> void:
@@ -665,7 +671,7 @@ func die(e: Swimmer, a: Swimmer, kind) -> void:
 	elif e.w > 1 and cfg.mode != "harpoon" and not race() and not (world.abyss and e.p.y < -4):
 		world.items.append({"k": "w%d" % e.w, "p": e.p, "on": true, "t": 0.0, "drop": 18.0, "node": -1})
 	if own:
-		if not race() and not (word and kind == "eaten"):
+		if not race() and not (word and kind in ["eaten", "dark"]):
 			e.frags -= 1
 	else:
 		a.frags += 1
@@ -685,7 +691,7 @@ func die(e: Swimmer, a: Swimmer, kind) -> void:
 	if own:
 		var how := "did that to themselves"
 		if word:
-			how = {"fall": "swam off the edge", "lava": "touched the lava", "eaten": "got eaten for staring"}.get(kind, how)
+			how = {"fall": "swam off the edge", "lava": "touched the lava", "eaten": "got eaten for staring", "dark": "was dragged into the dark"}.get(kind, how)
 		feed(null, e, how)
 	if not e.bot:
 		tell(e, "dead", [-1 if own else a.id, kind])
@@ -1410,6 +1416,8 @@ func tick(dt: float) -> void:
 		e.wig += dt * (5 + Vector2(e.v.x, e.v.z).length() * 1.1)
 	move_shots(dt)
 	move_items(dt)
+	if hunter != null:
+		hunter.tick(self, dt)
 
 
 func steer(e: Swimmer, dt: float) -> void:

@@ -34,7 +34,7 @@ var service := "" # address of the online room service
 
 const LIMITS := {
 	"sens": [0.4, 7.0], "fov": [75.0, 125.0], "vol": [0.0, 1.0], "music": [0.0, 1.0], "res": [0.25, 1.0], "xh": [0, 11],
-	"xo": [0.1, 1.0], "xs": [0.5, 2.0], "xc": [0, 7], "lc": [0, 7], "lo": [0.0, 1.0], "lw": [1.0, 6.0], "scene": [-1, 8], "fish": [0, 7], "map": [0, 8], "bots": [1, 7], "skill": [0, 3], "limit": [10, 50],
+	"xo": [0.1, 1.0], "xs": [0.5, 2.0], "xc": [0, 7], "lc": [0, 7], "lo": [0.0, 1.0], "lw": [1.0, 6.0], "scene": [-1, 10], "fish": [0, 7], "map": [0, 10], "bots": [1, 11], "skill": [0, 3], "limit": [10, 50],
 }
 const ALL := ["sens", "fov", "vol", "music", "res", "full", "crt", "xh", "xo", "xs", "xc", "xl", "lc", "lo", "lw", "scene", "fish", "looks", "name", "map", "mode", "bots", "skill", "limit", "fill", "address", "service"]
 

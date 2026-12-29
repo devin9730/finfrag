@@ -23,6 +23,13 @@ static func think(m: Match, e: Swimmer, dt: float) -> void:
 		a.next = m.t + 0.25
 		_plan(m, e)
 
+	if m.hunter != null and m.hunter.out and not a.ran and m.hunter.p.distance_to(e.mid()) < 13:
+		a.ran = true
+		a.path = []
+		a.next = 0.0
+	elif a.ran and (m.hunter == null or not m.hunter.out or m.hunter.p.distance_to(e.mid()) > 18):
+		a.ran = false
+
 	var go := Vector2.ZERO
 	var jump := false
 	var look = null
@@ -195,7 +202,7 @@ static func _look(m: Match, e: Swimmer, o: Vector3) -> void:
 static func _plan(m: Match, e: Swimmer) -> void:
 	var a := e.ai
 	var w := m.world
-	var fl := w.flood(w.near(e.p))
+	var fl := w.flood(w.near(e.p), w.sight())
 	var best := -1
 	var bs := 0.0
 	var goal = null
@@ -231,6 +238,16 @@ static func _plan(m: Match, e: Swimmer) -> void:
 	if (best < 0 or bs < 0.55) and a.tgt != null and not a.tgt.dead:
 		best = w.near(a.tgt.p)
 		goal = null
+	# nobody waits for the thing in the dark: of all the places within reach, swim to the one furthest from it
+	if m.hunter != null and m.hunter.out and m.hunter.p.distance_to(e.mid()) < 15:
+		var fb := -1e9
+		goal = null
+		for i in 30:
+			var n := randi() % w.nav.size()
+			var s: float = m.hunter.p.distance_to(w.nav[n]) - fl[0][n] * 0.5
+			if fl[0][n] < 45 and s > fb:
+				fb = s
+				best = n
 	if best < 0 or fl[0][best] > 1e8:
 		goal = null
 		for i in 20:

@@ -13,7 +13,7 @@ const NAMES := {
 	"land": "land", "pad": "jump-pad", "tele": "teleporter", "pop": "pop", "health": "health", "mega": "whale-tin",
 	"scale": "scale", "armor": "armour", "ammo": "ammo", "frenzy": "frenzy", "gib": "burst", "ab": "ability",
 	"slam": "slam", "medal": "medal", "end": "match-end", "tick": "tick", "krill2": "krill-double",
-	"krill3": "krill-triple", "krill4": "krill-quad", "krill5": "krill-ultra", "krill6": "krill-krillionaire",
+	"krill3": "krill-triple", "krill4": "krill-quad", "krill5": "krill-ultra", "krill6": "krill-krillionaire", "rumble": "rumble",
 }
 # How loud each recording that comes with the game is played. The recordings were measured and set so that your own
 # shots, blasts and krills stand out, and footwork and pickups stay under them. 1 plays a file as it is
@@ -30,7 +30,7 @@ const MIX := {
 	"pop-1": 0.64, "pop-2": 0.66, "pop-3": 0.63, "scale-1": 0.47, "scale-2": 0.56, "scattershell-1": 0.88,
 	"scattershell-2": 0.92, "slam-1": 1.36, "slam-2": 1.46, "teleporter-1": 0.68, "teleporter-2": 0.72,
 	"tick-1": 0.53, "tick-2": 0.51, "torpedo-tube-1": 0.73, "urchin-lobber-1": 1.53, "weapon-1": 0.98,
-	"whale-tin-1": 0.91, "zap-1": 0.54,
+	"rumble-1": 1.0, "whale-tin-1": 0.91, "zap-1": 0.54,
 }
 # the same for recordings of your own, by the short name
 const LOUD := {
@@ -61,6 +61,7 @@ var _all := 0.7
 var _tunes := 0.35
 var _voice := AudioStreamPlayer.new()
 var _voice_in := 0.0
+var _growl: AudioStreamPlayer3D # what hunts you in The Mall
 var _arcs := {} # fish: [player, time of its last shot]
 var _decks: Array[AudioStreamPlayer] = []
 var _deck := 0
@@ -99,6 +100,48 @@ func _ready() -> void:
 		folders.append(OS.get_executable_path().get_base_dir() + "/")
 	folders.append("user://")
 	_load_all()
+	_growl = _place_player()
+	_growl.attenuation_filter_cutoff_hz = 20500
+	_growl.stream = _looped(bank.rumble[0][0]) if bank.has("rumble") else _own_rumble()
+
+
+# a low noise worked out here, for when the recording is not beside the game
+func _own_rumble() -> AudioStream:
+	var n := 22050 * 3
+	var d := PackedByteArray()
+	d.resize(n * 2)
+	var a := 0.0
+	var b := 0.0
+	for i in n:
+		a = lerpf(a, randf_range(-1, 1), 0.02)
+		b = lerpf(b, a, 0.05)
+		var t := i / 22050.0
+		var fade := minf(1, minf(i, n - i) / 2000.0)
+		d.encode_s16(i * 2, int(clampf((b * 9 + 0.3 * sin(TAU * 46 * t) + 0.2 * sin(TAU * 71 * t)) * (0.7 + 0.3 * sin(TAU * t)) * fade, -1, 1) * 26000))
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.mix_rate = 22050
+	s.data = d
+	return _looped(s)
+
+
+# it is heard from thirty metres away, through walls too, and deeper and louder the nearer it comes
+func _rumble() -> void:
+	var h := game.hunter if game != null and game.on and not game.over else null
+	var d := h.p.distance_to(view.eye) if h != null and h.out else 99.0
+	if d > 32 or view.paused:
+		if _growl.playing:
+			_growl.volume_linear = move_toward(_growl.volume_linear, 0, 0.05)
+			if _growl.volume_linear <= 0.001:
+				_growl.stop()
+		return
+	if not _growl.playing:
+		_growl.volume_linear = 0.0
+		_growl.play(randf() * 2)
+	var k := 1 - d / 32
+	_growl.position = h.p
+	_growl.pitch_scale = 1.05 - 0.2 * k
+	_growl.volume_linear = lerpf(_growl.volume_linear, 1.9 * k * k + 0.06 * k, 0.12)
 
 
 func _place_player() -> AudioStreamPlayer3D:
@@ -309,6 +352,7 @@ func play_track(n: String) -> void:
 
 func _process(dt: float) -> void:
 	_now += dt
+	_rumble()
 	var to := 1.0 if _voice.playing or _voice_in > 0 else 0.0
 	if absf(to - _duck) > 0.001:
 		_duck = move_toward(_duck, to, dt / (0.08 if to > _duck else 0.35))

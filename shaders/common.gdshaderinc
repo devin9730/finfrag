@@ -4,6 +4,7 @@ global uniform vec3 fin_fog;
 global uniform float fin_den;
 global uniform float fin_now;
 global uniform float fin_dark;
+global uniform float fin_dim; // 1 with the lights on, less when they fail
 global uniform float fin_raw; // 1 when this version of Godot shows colours exactly as a shader gives them, see View.check_colours()
 global uniform vec4 fin_lp0;
 global uniform vec4 fin_lp1;

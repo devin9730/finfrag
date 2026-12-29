@@ -1,6 +1,6 @@
 # Finfrag
 
-A fast first-person arena shooter with fish, made in Godot. Eight kinds of fish, eight weapons, nine arenas and four
+A fast first-person arena shooter with fish, made in Godot. Eight kinds of fish, eight weapons, eleven arenas and four
 modes, against bots or with friends over a network, Hamachi or the internet.
 
 ## Play it

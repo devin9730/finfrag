@@ -1,7 +1,8 @@
 // Floors, walls and rocks. UV.x says which surface to draw: 0 gravel, 1 tiles, 2 riveted plates, 3 planks,
 // 4 rock, 5 grating, 6 glowing, 7 fish wallpaper, 8 damp carpet, 9 ceiling tiles, 10 flickering lamp, 11 aquarium, 12 small pool tiles, 13 marble
 // in black and white, 14 wallpaper of golden scales, 15 old
-// stone blocks, 16 mosaic with circles.
+// stone blocks, 16 mosaic with circles, 17 carpet of an arcade, 18 polished floor with chips of stone, 19 painted
+// concrete blocks, 20 snow, 21 bricks, 22 shelves full of things, 23 a wall of screens, 24 clothes on a rail.
 shader_type spatial;
 render_mode unshaded, cull_front;
 #include "common.gdshaderinc"
@@ -35,6 +36,31 @@ else if(t<7.5){float aa=clamp(1.-fwidth(u.x)*5.,0.,1.);c*=1.-.07*step(.5,fract(u
 else if(t<8.5){float f=ns(u*21.)*.5+ns(u*47.)*.5;c*=.62+.55*f;c=mix(c,c*vec3(.42,.5,.52),smoothstep(.5,.78,ns(u*.33+4.)*.7+ns(u*1.1)*.4));}
 else if(t<9.5){vec2 q=u/1.375;float w=max(ln(q.x,.012),ln(q.y,.012));float sp=step(.8,h(floor(u*26.)))*clamp(1.-fwidth(u.x)*16.,0.,1.);c*=.93+.09*h(floor(q+.5))-sp*.16;c=mix(c,c*vec3(.72,.62,.42),smoothstep(.72,.95,ns(u*.42+9.)+.12*ns(u*2.))*.8);c=mix(c,c*.55,w);}
 else if(t<10.5){em=1.;float k=floor(fin_now*11.);c*=.28+.75*step(.3,h(vec2(k,floor(p.x+p.z))))*step(.16,h(vec2(floor(fin_now*1.3),floor(p.x))));}
+else if(t>23.5){ // clothes: folds that hang from a rail
+	float b=floor(u.x/.17),q=fract(u.x/.17);float i=h(vec2(b,floor(p.y/6.)+3.));vec3 k=.5+.5*cos(6.28*(i*1.7+vec3(0.,.33,.67)));k=mix(k,vec3(.9,.88,.85),step(.8,h(vec2(b,8.))));k=mix(k,c,.3);
+	float low=.25+.35*h(vec2(b,5.));float y=mod(u.y,6.);c=y<low?vec3(.05,.05,.06):k*(.55+.45*sin(q*3.14))*(.85+.15*step(.5,fract(u.y*(3.+4.*i))));if(abs(n0.y)>.5)c=k*.6;}
+else if(t>22.5){ // screens
+	em=1.;vec2 q=u/vec2(1.1,.85),b=floor(q),f=fract(q)-.5;float i=h(b+2.),ti=floor(fin_now*(.6+i));float md=floor(h(b+ti)*4.);vec2 s=floor(f*vec2(26.,20.));vec3 k;
+	if(md<1.)k=.5+.5*cos(6.28*(floor((f.x+.5)*7.)/7.+vec3(0.,.33,.67)));else if(md<2.)k=vec3(h(s+floor(fin_now*14.)))*.8;else if(md<3.)k=mix(vec3(.05,.02,.25),vec3(1.,.25,.6),smoothstep(.3,-.4,f.y))*(.6+.6*step(length(f-vec2(0.,.05)),.24));else k=vec3(.02,.12,.1)+vec3(.2,1.,.6)*step(.72,h(vec2(floor(f.x*14.),floor(f.y*12.+fin_now*3.))));
+	float in_=step(abs(f.x),.42)*step(abs(f.y),.4);k*=.8+.2*sin(u.y*220.)*clamp(1.-fwidth(u.y)*90.,0.,1.);if(abs(n0.y)>.5)in_=0.;c=mix(c*.12,k,in_);}
+else if(t>21.5){ // shelves: a board every half metre and boxes, books or records on it
+	if(abs(n0.y)>.5)c*=.8+.2*g;else{float y=mod(u.y,.52),r=floor(u.y/.52);float wd=.16+.16*h(vec2(r,floor(u.x/3.)));float b=floor(u.x/wd),q=fract(u.x/wd);float i=h(vec2(b,r+.5));float hi=.26+.17*h(vec2(floor(u.x/1.1),r+4.))+.05*i;
+	vec3 k=.55+.45*cos(6.28*(i+vec3(0.,.3,.6)));k=mix(k,c,.25)*(.75+.35*h(vec2(b,r+7.)));k=mix(k,vec3(.95,.93,.85),step(.12,abs(y-.2))<.5?.5*step(.5,h(vec2(b,r+2.))):0.);k*=1.-.5*smoothstep(.42,.5,abs(q-.5));
+	float fd=clamp(1.3-fwidth(u.x)*5.,0.,1.);k=mix(vec3(.5,.45,.42),k,fd);c=y<.05?c:(y<hi?k:c*.16);}}
+else if(t>20.5){ // bricks
+	float row=floor(u.y/.19);vec2 q=vec2(u.x/.5+.5*mod(row,2.),u.y/.19);vec2 b=floor(q),f=fract(q);vec2 e=min(f,1.-f)*vec2(.5,.19);float fw=fwidth(u.x),fd=clamp(1.3-fw*9.,0.,1.);float j=(1.-smoothstep(.008,.018+fw,min(e.x,e.y)))*fd;c*=.72+.45*h(b)*fd+.22*(1.-fd)+.15*(g-.5);c=mix(c,vec3(.62,.58,.52)*(.8+.2*g),j*.8);}
+else if(t>19.5){ // snow
+	float s=ns(u*.7)*.6+ns(u*2.3)*.4;c*=.84+.2*s;c=mix(c,c*vec3(.72,.82,1.),smoothstep(.55,.2,s)*.6);c+=step(.985,h(floor(u*34.)))*clamp(1.-fwidth(u.x)*18.,0.,1.)*(.25+.35*sin(fin_now*2.+h(floor(u*34.)+3.)*40.));}
+else if(t>18.5){ // painted blocks, dirty towards the floor
+	float row=floor(u.y/.4);vec2 q=vec2(u.x/.8+.5*mod(row,2.),u.y/.4);vec2 f=fract(q);vec2 e=min(f,1.-f)*vec2(.8,.4);float fw=fwidth(u.x),fd=clamp(1.3-fw*6.,0.,1.);float j=(1.-smoothstep(.006,.02+fw,min(e.x,e.y)))*fd;
+	c*=.8+.22*g+.05*h(floor(q));c=mix(c,c*.55,j*step(abs(n0.y),.5));if(abs(n0.y)<.5){float y=mod(u.y,6.);c=mix(c,c*vec3(.5,.46,.38),smoothstep(1.,.0,y+.7*ns(u*2.))*.7);float d=ns(vec2(u.x*3.,u.y*.35));c=mix(c,c*vec3(.55,.5,.4),smoothstep(.72,.95,d)*.7);}else c=mix(c,c*vec3(.55,.55,.5),smoothstep(.45,.9,ns(u*.6+5.))*.8);}
+else if(t>17.5){ // polished floor: chips of stone, big slabs, a coloured diamond in every fourth
+	vec2 q=u/1.5;vec2 b=floor(q+.5),f=fract(q+.5)-.5;float fd=clamp(1.2-fwidth(u.x)*14.,0.,1.);float i=h(floor(u*17.));c=mix(c,i<.5?c*.72:vec3(.95,.8,.75),step(.78,h(floor(u*17.)+9.))*fd*.7);c*=.94+.08*g;
+	if(mod(b.x,2.)+mod(b.y,2.)<.5&&abs(f.x)+abs(f.y)<.34)c=mix(b.x*.25-floor(b.x*.25)<.3?vec3(.13,.62,.66):vec3(.93,.36,.55),c,.25);float w=max(ln(q.x+.5,.008),ln(q.y+.5,.008));c=mix(c,vec3(.55,.42,.25),w*.8);}
+else if(t>16.5){ // carpet: shapes thrown about on something dark
+	vec2 q=u/.85,b=floor(q),f=fract(q)-.5;float i=h(b),a=h(b+4.)*6.28;f+=(vec2(h(b+7.),h(b+11.))-.5)*.3;f=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)))*f;float d;
+	if(i<.28)d=abs(length(f)-.2)-.045;else if(i<.52)d=max(abs(f.x)*.87+f.y*.5,-f.y)-.15;else if(i<.8)d=max(abs(f.y-.07*sin(f.x*24.))-.035,abs(f.x)-.32);else d=length(fract(f*7.)-.5)*.14-.03+step(.24,max(abs(f.x),abs(f.y)));
+	vec3 k=h(b+17.)<.34?vec3(1.,.2,.62):h(b+17.)<.67?vec3(.1,.85,.85):vec3(1.,.8,.2);float fw=fwidth(u.x);c*=.8+.4*ns(u*30.)*clamp(1.-fw*12.,0.,1.);c=mix(c,k*.9,(1.-smoothstep(0.,.02+fw,d))*clamp(1.4-fw*5.,0.,1.));}
 else if(t>15.5){ // small stones laid in rings, three metres across
 	vec2 s=floor(u*10.),q=(s+.5)/10.;vec2 b=floor(q/3.),f=(fract(q/3.)-.5)*3.;float d=length(f),r=floor(d*3.2);float an=atan(f.y,f.x);
 	vec3 sea=vec3(.2,.56,.6),deep=vec3(.1,.32,.45),au=vec3(.78,.56,.2);vec3 k=c;
@@ -53,6 +79,6 @@ else if(t>11.5){vec2 q=u*4.;float w=max(ln(q.x,.045),ln(q.y,.045));vec2 b=floor(
 else{em=1.;float y=u.y;c=mix(vec3(.01,.09,.16),vec3(.07,.42,.5),clamp(.2+y*.2,0.,1.));c+=ca(u*1.15,fin_now)*vec3(.1,.24,.24);
  for(int i=0;i<5;i++){float k=float(i),dr=mod(k,2.)<.5?1.:-1.;float x=(mod(u.x*dr-fin_now*(.35+.13*k)+k*7.3+floor(p.x+p.z)*.0,8.+k)-4.)/(.85+.1*k),yy=(y-(1.05+.37*k)-.09*sin(fin_now*.8+k*2.))/(.85+.1*k);float b=1.-smoothstep(.9,1.,length(vec2(x/.3,yy/.12)));float tx=x+.26;float tl=step(-.2,tx)*step(tx,.03)*step(abs(yy),.02-tx*.5);vec3 fc=k<.5?vec3(1.,.5,.12):k<1.5?vec3(.95,.85,.3):k<2.5?vec3(.35,.75,.95):k<3.5?vec3(.9,.35,.4):vec3(.75,.8,.85);c=mix(c,fc*(.55+.12*k*.5),max(b,tl)*.88);c=mix(c,vec3(.02),step(length(vec2(x-.17,yy-.02)),.02));}
  float sx=mod(u.x-fin_now*.55,46.)-23.;float sh=1.-smoothstep(.75,1.05,length(vec2(sx/2.6,(y-1.7)/.55)));sh=max(sh,step(-3.25,sx)*step(sx,-2.2)*step(abs(y-1.7),.03+(-2.2-sx)*.36));c*=1.-.72*sh;}
-vec3 li=l0;if(fin_dark<.5){if(n0.y>.5)li+=ca(p.xz*.75,fin_now)*vec3(.3,.42,.4)*(.25+l0.g);else if(abs(n0.y)<.5)li+=ca(u*.55+3.,fin_now)*vec3(.1,.15,.14)*(.2+l0.g);}
-vec3 r=em>.5?c*1.25:c*(li+dyn(p,n0));r=fogc(r,p,CAMERA_POSITION_WORLD);ALBEDO = lin(r);
+vec3 li=l0*fin_dim;if(fin_dark<.5){if(n0.y>.5)li+=ca(p.xz*.75,fin_now)*vec3(.3,.42,.4)*(.25+l0.g);else if(abs(n0.y)<.5)li+=ca(u*.55+3.,fin_now)*vec3(.1,.15,.14)*(.2+l0.g);}
+vec3 r=em>.5?c*1.25*mix(.45,1.,fin_dim):c*(li+dyn(p,n0));r=fogc(r,p,CAMERA_POSITION_WORLD);ALBEDO = lin(r);
 }
