@@ -11,6 +11,7 @@ var net := NetPlay.new()
 var view := View.new()
 var audio := Audio.new()
 var hud := Hud.new()
+var finish := EndScreen.new() # the scores and the vote after a match
 var menu := Menu.new()
 var room_setup := RoomSetup.new()
 var aquarium := Aquarium.new()
@@ -48,15 +49,17 @@ func _ready() -> void:
 	hud.view = view
 	hud.set_up = set_up
 	hud.net = net
-	hud.again.connect(_again)
-	hud.leave_match.connect(leave_match)
-	hud.voted.connect(func(i, for_mode):
+	finish.again.connect(_again)
+	finish.leave_match.connect(leave_match)
+	finish.voted.connect(func(i, for_mode):
 		audio.sfx("tick", null, 0.8)
-		net.vote_for(i, for_mode)
-		if hud.my_vote != null and (game.vote == null or game.vote.mo == null or hud.my_mode != null):
-			_grab(true))
+		net.vote_for(i, for_mode))
 	layer.add_child(hud)
 	hud.hide()
+	finish.game = game
+	finish.net = net
+	finish.audio = audio
+	layer.add_child(finish)
 	menu.boss = self
 	menu.set_up = set_up
 	menu.game = game
@@ -201,7 +204,7 @@ func _give_prize() -> void:
 	if game.i_won():
 		AquaSim.win_egg()
 		purse = AquaSim.load_from()
-		hud.say("not", "You won an egg! Open it in The Aquarium", 9)
+		finish.tell("You won an egg! Open it in The Aquarium")
 		audio.sfx("medal", null, 0.8)
 
 
@@ -256,6 +259,7 @@ func _to_menu() -> void:
 	view.clear_effects()
 	_grab(false)
 	hud.hide()
+	finish.hide()
 	menu.show()
 	menu.show_pause(false)
 	audio.play_track("menu")
@@ -508,14 +512,12 @@ func _key(ev: InputEventKey) -> void:
 	if game.over:
 		if c in [KEY_ENTER, KEY_KP_ENTER]:
 			_again()
-		elif c == KEY_ESCAPE:
-			_grab(Input.mouse_mode != Input.MOUSE_MODE_CAPTURED)
-		elif c >= KEY_1 and c <= KEY_9:
-			hud.vote_by_number(c - KEY_1)
-		elif c == KEY_0:
-			hud.vote_by_number(9)
-		elif c >= KEY_KP_1 and c <= KEY_KP_9:
-			hud.vote_by_number(c - KEY_KP_1)
+		elif c >= KEY_0 and c <= KEY_9:
+			finish.vote_for(posmod(c - KEY_1, 10), false)
+		elif c >= KEY_KP_0 and c <= KEY_KP_9:
+			finish.vote_for(posmod(c - KEY_KP_1, 10), false)
+		elif c in EndScreen.MODE_KEYS:
+			finish.vote_for(EndScreen.MODE_KEYS.find(c), true)
 		return
 	if KEYS.has(c):
 		game.keys[KEYS[c]] = 1
@@ -538,7 +540,7 @@ func _key(ev: InputEventKey) -> void:
 
 
 func _again() -> void:
-	if game.vote != null and net.role != "client" and hud.ended:
+	if game.vote != null and net.role != "client" and finish.visible:
 		game.vote.t = 0
 		_grab(true)
 
@@ -565,10 +567,13 @@ func _process(dt: float) -> void:
 	view.draw(dt if moving or not game.on else 0.0)
 	if game.on and moving:
 		hud.update(dt)
+		finish.update(dt)
 	if _board_in > 0:
 		_board_in -= dt
 		if _board_in <= 0 and game.on and game.over:
-			hud.show_board(true)
+			finish.open(hud.sheet(true))
+			hud.hide()
+			_grab(false) # to click on what comes next. The next match takes the mouse again
 			_give_prize()
 
 
@@ -596,6 +601,7 @@ func match_started() -> void:
 	view.clear_effects()
 	hud.reset()
 	hud.show()
+	finish.hide()
 	menu.hide()
 	audio.play_track("battle")
 	if get_window().has_focus():

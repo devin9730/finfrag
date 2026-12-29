@@ -1,4 +1,4 @@
-# Everything drawn over a match: health, ammo, messages, crosshair, scores and the vote.
+# Everything drawn over a match: health, ammo, messages, crosshair and scores. What comes after it is in end_screen.gd.
 class_name Hud
 extends Control
 
@@ -19,10 +19,6 @@ const CROSSHAIRS := [
 ]
 const COLOURS := [["Cream", "#fff6dc"], ["White", "#ffffff"], ["Yellow", "#ffc62e"], ["Green", "#5dff6b"], ["Aqua", "#4ff3ff"], ["Pink", "#ff5fa8"], ["Red", "#ff4136"], ["Black", "#0a0f12"]]
 
-signal again
-signal leave_match
-signal voted(i: int, for_mode: bool)
-
 var game: Match
 var view: View
 var set_up: Settings
@@ -37,8 +33,6 @@ var _dir := 0.0
 var _dir_at := 0.0
 var _red := 0.0
 var _name := ""
-var my_vote = null
-var my_mode = null
 
 var _vig := TextureRect.new()
 var _frenzy := TextureRect.new()
@@ -54,11 +48,6 @@ var _marks := Control.new()
 var board := PanelContainer.new()
 var _table := GridContainer.new()
 var _title: Label
-var _vote_box := VBoxContainer.new()
-var _vote_text: Label
-var _vote_rows: Array = [] # [button, count label, index, for mode]
-var _voting := []
-var ended := false
 
 
 func _ready() -> void:
@@ -284,11 +273,7 @@ func reset() -> void:
 	_hit = 0
 	_dir = 0
 	_red = 0
-	ended = false
-	_voting = []
 	board.hide()
-	my_vote = null
-	my_mode = null
 	var me := game.me
 	if game.race():
 		say("not", "Round %d. First through all 8 weapons%s" % [game.round_no, ". You have won %d" % me.rounds if me.rounds else ""], 3)
@@ -337,10 +322,8 @@ func update(dt: float) -> void:
 				who += " (" + Match.TEAMS[game.he.team] + ")"
 	_l.target.text = who
 	_numbers(e)
-	if board.visible and not ended:
+	if board.visible:
 		show_board()
-	if ended:
-		_draw_vote()
 
 
 func _numbers(e: Swimmer) -> void:
@@ -444,7 +427,7 @@ static func draw_crosshair(on: CanvasItem, mid: Vector2, s: Settings, alpha := 1
 			on.draw_circle(mid, (t.d + (1.3 if layer == 0 else 0.0)) * k, col, true, -1, true)
 
 
-# ---------- scores and the vote ----------
+# ---------- scores ----------
 
 func _make_board() -> void:
 	board.set_anchors_and_offsets_preset(PRESET_CENTER)
@@ -465,14 +448,6 @@ func _make_board() -> void:
 	_table.add_theme_constant_override("h_separation", 0)
 	_table.add_theme_constant_override("v_separation", 0)
 	v.add_child(_table)
-	var m := MarginContainer.new()
-	for k in ["left", "right"]:
-		m.add_theme_constant_override("margin_" + k, 18)
-	m.add_theme_constant_override("margin_top", 10)
-	m.add_theme_constant_override("margin_bottom", 14)
-	_vote_box.add_theme_constant_override("separation", 8)
-	m.add_child(_vote_box)
-	v.add_child(m)
 	board.add_child(v)
 	board.hide()
 	add_child(board)
@@ -489,14 +464,24 @@ func _cells(a: Array, mine: bool, head := false) -> void:
 		_table.add_child(p)
 
 
-func show_board(end := false) -> void:
+func show_board() -> void:
+	for c in _table.get_children():
+		_table.remove_child(c)
+		c.queue_free()
+	var s := sheet(false)
+	for r in s.rows:
+		_cells(r[0], r[1], r[2])
+	_title.text = s.title
+	board.show()
+
+
+# the scores as {title, rows}, each row as [four cells, is it you, is it the heading]
+func sheet(end: bool) -> Dictionary:
 	var r := game.ranked()
 	var me := game.me
 	var win: Swimmer = r[0]
 	var title := "Scores"
-	for c in _table.get_children():
-		_table.remove_child(c)
-		c.queue_free()
+	var rows := []
 	if game.race():
 		title = "Round %d" % game.round_no
 		if end:
@@ -504,9 +489,9 @@ func show_board(end := false) -> void:
 				title = "You win the Aquatic Arms Race" if win == me else win.name + " wins the Aquatic Arms Race"
 			else:
 				title = ("You win round %d" if win == me else win.name.replace("%", "%%") + " wins round %d") % game.round_no
-		_cells(["Fish", "Rounds won", "Weapon", "Deaths"], false, true)
+		rows.append([["Fish", "Rounds won", "Weapon", "Deaths"], false, true])
 		for e in r:
-			_cells([_who(e), "%d of %d" % [e.rounds, Match.ROUNDS], "All 8" if e.frags >= 8 else "%d of 8" % (e.frags + 1), e.deaths], e == me)
+			rows.append([[_who(e), "%d of %d" % [e.rounds, Match.ROUNDS], "All 8" if e.frags >= 8 else "%d of 8" % (e.frags + 1), e.deaths], e == me, false])
 	else:
 		if end and game.cfg.mode == "team":
 			var a := game.team_score(0)
@@ -515,14 +500,10 @@ func show_board(end := false) -> void:
 			title = "A draw" if a == b else Match.TEAMS[w] + " wins" + (". That is you" if w == me.team else "")
 		elif end:
 			title = "Catch of the day: you" if win == me else win.name + " wins"
-		_cells(["Fish", "Frags", "Deaths", "Accuracy"], false, true)
+		rows.append([["Fish", "Frags", "Deaths", "Accuracy"], false, true])
 		for e in r:
-			_cells([_who(e), e.frags, e.deaths, "%d%%" % (mini(100, roundi(e.hits * 100.0 / e.shots)) if e.shots else 0)], e == me)
-	_title.text = title
-	board.show()
-	if end:
-		ended = true
-	_vote_box.get_parent().visible = ended
+			rows.append([[_who(e), e.frags, e.deaths, "%d%%" % (mini(100, roundi(e.hits * 100.0 / e.shots)) if e.shots else 0)], e == me, false])
+	return {"title": title, "rows": rows}
 
 
 func _who(e: Swimmer) -> String:
@@ -533,84 +514,3 @@ func _who(e: Swimmer) -> String:
 	if game.cfg.mode == "team":
 		s += " (" + Match.TEAMS[e.team] + ")"
 	return s
-
-
-func _make_vote() -> void:
-	for c in _vote_box.get_children():
-		_vote_box.remove_child(c)
-		c.queue_free()
-	_vote_rows = []
-	_vote_text = Ui.words("", 20)
-	_vote_box.add_child(_vote_text)
-	var v = game.vote
-	var maps := Arenas.list()
-	for part in [[v.o, false], [v.mo, true]]:
-		if part[0] == null:
-			continue
-		var g := GridContainer.new()
-		g.columns = 3
-		g.add_theme_constant_override("h_separation", 7)
-		g.add_theme_constant_override("v_separation", 7)
-		for i in part[0].size():
-			var n: int = i + (v.o.size() if part[1] else 0)
-			var what: String = Match.MODES[part[0][i]][1] if part[1] else maps[part[0][i]].name
-			var b := Ui.alt("%d   %s" % [(n + 1) % 10, what], func(): vote_by_number(n))
-			b.focus_mode = FOCUS_NONE
-			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			b.size_flags_horizontal = SIZE_EXPAND_FILL
-			b.custom_minimum_size.x = 244
-			var l := Ui.label("", 14)
-			l.set_anchors_and_offsets_preset(PRESET_CENTER_RIGHT)
-			l.offset_right = -10
-			l.grow_horizontal = GROW_DIRECTION_BEGIN
-			b.add_child(l)
-			g.add_child(b)
-			_vote_rows.append([b, l, i, part[1]])
-		_vote_box.add_child(g)
-	var row := Ui.row(10)
-	if net.role != "client":
-		var b := Ui.go("Start now (Enter)", func(): again.emit(), 22)
-		b.custom_minimum_size.y = 50
-		b.size_flags_horizontal = SIZE_EXPAND_FILL
-		b.focus_mode = FOCUS_NONE
-		row.add_child(b)
-	var b2 := Ui.alt("Leave", func(): leave_match.emit())
-	b2.focus_mode = FOCUS_NONE
-	row.add_child(b2)
-	_vote_box.add_child(row)
-	board.reset_size()
-
-
-func _draw_vote() -> void:
-	var v = game.vote
-	if v == null:
-		return
-	if _voting != [v.o, v.mo]:
-		_voting = [v.o, v.mo]
-		_make_vote()
-	for q in _vote_rows:
-		var n: int = v["mc" if q[3] else "c"][q[2]]
-		q[1].text = "" if n == 0 else ("1 vote" if n == 1 else "%d votes" % n)
-		var mine: bool = v["mo" if q[3] else "o"][q[2]] == (my_mode if q[3] else my_vote)
-		if str(q[0].get_meta("mine", "")) != str(mine):
-			q[0].set_meta("mine", mine)
-			for k in ["normal", "hover", "pressed"]:
-				q[0].add_theme_stylebox_override(k, Ui.edged(Ui.SEA, 6, Vector2(12, 7), Ui.TIN, 3) if mine else Ui.box(Ui.SEA if k == "normal" else Color("#15606e"), 6, Vector2(12, 7)))
-	_vote_text.text = "Vote for what comes next. Press a number for the arena%s%s. %d s left" % [" and one for the mode" if v.mo != null else "", ", or Esc for the mouse" if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else "", maxi(0, ceili(v.t))]
-
-
-# number keys work while the mouse is captured, so the next match starts without a click
-func vote_by_number(n: int) -> void:
-	var v = game.vote
-	if v == null or not ended:
-		return
-	var for_mode: bool = n >= v.o.size()
-	var i: int = n - v.o.size() if for_mode else n
-	var l = v.mo if for_mode else v.o
-	if l == null or i < 0 or i >= l.size():
-		return
-	if for_mode:
-		my_mode = l[i]
-	else:
-		my_vote = l[i]
-	voted.emit(l[i], for_mode)

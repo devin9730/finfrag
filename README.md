@@ -65,7 +65,8 @@ Everyone needs this version. It cannot play with the browser version of Finfrag.
 | `scripts/weapons.gd` | Damage, speed and ammo of the eight weapons, one row each |
 | `scripts/bots.gd` | How the bots think |
 | `scripts/view.gd` | Drawing, lights, bubbles and the creatures of The Bottom |
-| `scripts/hud.gd` | Score display, crosshairs and the vote |
+| `scripts/hud.gd` | Score display and crosshairs |
+| `scripts/end_screen.gd` | The scores after a match and the vote for the next one |
 | `scripts/menu.gd` | Main menu and pause menu |
 | `scripts/audio.gd` | Sound names, loudness and music |
 | `scripts/net_play.gd` | Playing together |

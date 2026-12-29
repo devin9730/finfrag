@@ -125,7 +125,7 @@ func _ready() -> void:
 
 # ---------- letters and frames ----------
 
-func _big(text: String, size_: int, c: Color) -> Label:
+static func _big(text: String, size_: int, c: Color) -> Label:
 	var l := Ui.label(text, size_, c, true)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
@@ -145,8 +145,8 @@ func _across(c: Control, from_top: float, y: float, h: float) -> void:
 	add_child(c)
 
 
-# a word to choose. It glows when you point at it
-func _item(text: String, what: Callable, size_ := 46) -> Button:
+# a word to choose, as it looks. The end screen is made of the same ones
+static func word(text: String, size_ := 46) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.add_theme_font_override("font", Ui.big())
@@ -174,6 +174,17 @@ func _item(text: String, what: Callable, size_ := 46) -> Button:
 	glow.modulate.a = 0
 	b.add_child(glow)
 	b.set_meta("glow", glow)
+	return b
+
+
+# the word you point at glows and breathes
+static func breathe(b: Button, on: bool, dt: float) -> void:
+	var g: TextureRect = b.get_meta("glow")
+	g.modulate.a = lerpf(g.modulate.a, 0.75 + 0.25 * sin(Time.get_ticks_msec() / 200.0) if on else 0.0, 1 - exp(-dt * 14))
+
+
+func _item(text: String, what: Callable, size_ := 46) -> Button:
+	var b := word(text, size_)
 	b.mouse_entered.connect(func():
 		if not b.disabled:
 			b.grab_focus())
@@ -186,7 +197,7 @@ func _item(text: String, what: Callable, size_ := 46) -> Button:
 	return b
 
 
-func _ink(b: Button, c: Color) -> void:
+static func _ink(b: Button, c: Color) -> void:
 	for k in ["font_color", "font_pressed_color"]:
 		b.add_theme_color_override(k, c)
 	for k in ["font_hover_color", "font_focus_color", "font_hover_pressed_color"]:
@@ -207,7 +218,7 @@ static func _glow() -> Texture2D:
 	return _glow_t
 
 
-func _iron(pad := Vector2(22, 16)) -> StyleBoxFlat:
+static func _iron(pad := Vector2(22, 16)) -> StyleBoxFlat:
 	var b := Ui.edged(IRON, 2, pad, EDGE, 2)
 	b.border_width_top = 5
 	b.shadow_color = Color(0, 0, 0, 0.5)
@@ -988,13 +999,11 @@ func full_changed() -> void:
 func _process(dt: float) -> void:
 	if not visible:
 		return
-	# the word you point at glows and breathes
 	var t := Time.get_ticks_msec() / 1000.0
 	var at := get_viewport().gui_get_focus_owner()
 	for l in [_items.values(), _arena_b, _roster_b, _tabs.values().map(func(q): return q[0]), [_back, _go]]:
 		for b in l:
-			var g: TextureRect = b.get_meta("glow")
-			g.modulate.a = lerpf(g.modulate.a, 0.75 + 0.25 * sin(t * 5) if b == at or b.is_hovered() and not b.disabled else 0.0, 1 - exp(-dt * 14))
+			breathe(b, b == at or b.is_hovered() and not b.disabled, dt)
 	_title.modulate = Color(1, 1, 1).lerp(Color(1.35, 1.1, 1), 0.5 + 0.5 * sin(t * 1.3))
 	_look -= dt # names and addresses can change while you wait
 	if _look <= 0 and net.role != "":
