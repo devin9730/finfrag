@@ -29,6 +29,7 @@ const ROUNDS := 2
 var cfg := {"map": 0, "mode": "ffa", "bots": 5, "skill": 1, "limit": 20, "fill": true}
 var my_name := "You"
 var my_fish := 0
+var my_wear := {} # what your fish has on
 
 var show = null
 var net = null
@@ -217,6 +218,7 @@ func start(keep := false) -> void:
 		round_no = 1
 		ents = []
 		me = new_swimmer(0, my_fish, my_name if net != null and net.role != "" else "You", false)
+		me.wear = my_wear
 		ents.append(me)
 		next_id = 1
 		next_bot = randi() % 8
@@ -260,6 +262,7 @@ func spawn(e: Swimmer) -> void:
 		e.fi = e.next_fish
 		e.f = fish[e.fi]
 		e.next_fish = -1
+		e.wear = e.next_wear
 		if hosting():
 			net.roster_changed = true
 	var best := world.spawns[0]

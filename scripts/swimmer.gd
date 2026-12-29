@@ -70,6 +70,8 @@ var last_t := -99.0
 var hurt_t := -9.0
 var swap_t := -99.0
 var next_fish := -1
+var wear := {} # hat, glasses and trail, see Wardrobe
+var next_wear := {}
 var killer: Swimmer = null
 var died_at := Vector3.ZERO
 

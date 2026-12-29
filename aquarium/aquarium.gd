@@ -5,7 +5,7 @@ extends Control
 
 signal closed
 
-const TOOLS := [["feed", "Feed"], ["clean", "Clean"], ["egg", "Place egg"], ["shop", "Decorations"], ["fish", "Fish"], ["diary", "Diary"], ["guide", "Guide"]]
+const TOOLS := [["feed", "Feed"], ["clean", "Clean"], ["egg", "Place egg"], ["shop", "Decorations"], ["wear", "Wardrobe"], ["fish", "Fish"], ["diary", "Diary"], ["guide", "Guide"]]
 const WHY_NOT := "Only a bigger tank would hold more."
 
 var sim: AquaSim
@@ -27,8 +27,10 @@ var _side_title: Label
 var _side_box: VBoxContainer
 var _side_scroll := ScrollContainer.new()
 var _open := ""
+var _side_was := ""
 var _card := PanelContainer.new()
 var _card_box: VBoxContainer
+var _card_dress: Button
 var _card_for := 0
 var _toasts := VBoxContainer.new()
 var _title := Label.new()
@@ -96,6 +98,12 @@ func open(arena_fish: Array[ArrayMesh], into: Node) -> void:
 		_pick("guide")
 	elif gone > 15 * AquaData.MINUTE:
 		_away(gone)
+	var earned := 0.0
+	for k in sim.tips:
+		earned += sim.tips[k]
+	if earned >= 1:
+		toast("Your happy fish earned %d doubloons." % int(earned), Ui.TIN, 9)
+	sim.tips.clear()
 	sim.events.clear()
 	for f in sim.fish: # a fish that hatched and was never named, because the game was closed
 		if f.get("unnamed", false):
@@ -261,7 +269,12 @@ func _make_card() -> void:
 	_card.offset_bottom = -84
 	_card.offset_top = -84
 	_card_box = Ui.column(5)
-	_card.add_child(_card_box)
+	var v := Ui.column(8)
+	v.add_child(_card_box)
+	# apart from the rest, which is made anew every second and would swallow a click
+	_card_dress = Ui.alt("Dress up", func(): _pick("wear"))
+	v.add_child(_card_dress)
+	_card.add_child(v)
 	_card.hide()
 
 
@@ -336,7 +349,7 @@ func _pick(id: String) -> void:
 	_open = id
 	view.tool_ = id if id in ["feed", "clean"] else ""
 	view.wiping = false
-	_side.visible = id in ["shop", "fish", "diary", "guide"]
+	_side.visible = id in ["shop", "wear", "fish", "diary", "guide"]
 	if view.tool_ != "":
 		_look_at(0)
 	if id == "feed":
@@ -388,15 +401,25 @@ func refresh() -> void:
 
 
 func _fill_side() -> void:
+	var where := _side_scroll.scroll_vertical if _side_was == _open else 0
+	_side_was = _open
+	_scroll_to.call_deferred(where)
 	for c in _side_box.get_children():
 		_side_box.remove_child(c)
 		c.queue_free()
-	_side_title.text = {"shop": "Decorations", "fish": "Your fish", "diary": "Diary", "guide": "Guide"}[_open]
+	_side_title.text = {"shop": "Decorations", "wear": "Wardrobe", "fish": "Your fish", "diary": "Diary", "guide": "Guide"}[_open]
 	match _open:
 		"shop": _shop()
+		"wear": _clothes()
 		"fish": _list()
 		"diary": _diary()
 		"guide": _guide()
+
+
+# the list is as long as before only after a frame
+func _scroll_to(y: int) -> void:
+	await get_tree().process_frame
+	_side_scroll.scroll_vertical = y
 
 
 func _line(s: String, size_ := 17, c := Ui.CREAM) -> Label:
@@ -423,6 +446,54 @@ func _shop() -> void:
 		r.add_child(b)
 		p.add_child(r)
 		_side_box.add_child(p)
+
+
+# hats, glasses and trails for the fish on the card
+func _clothes() -> void:
+	var f := sim.by_id(_card_for)
+	if f.is_empty() or f.dead:
+		_line("Who wants something nice?" if not sim.living().is_empty() else "Nobody is here to dress up yet.", 18)
+		for q in sim.living():
+			_side_box.add_child(Ui.alt(q.name, func():
+				_look_at(q.id)
+				_fill_side()))
+		return
+	_line("For %s" % f.name, 20, Ui.TIN)
+	_line("Buy it once and every fish can wear it, your fighters too: Main menu, Your fish, Dress up.", 16, Ui.PALE)
+	for k in Wardrobe.KINDS:
+		_line(k[1], 20, Ui.TIN)
+		for i in Wardrobe.ITEMS[k[0]]:
+			var p := PanelContainer.new()
+			var on: bool = f[k[0]] == i.id
+			p.add_theme_stylebox_override("panel", Ui.box(Color(Ui.SEA, 0.95 if on else 0.55), 8, Vector2(12, 8)))
+			var r := Ui.row(10)
+			var v := Ui.column(0)
+			v.add_child(Ui.words(i.name, 20))
+			v.add_child(Ui.words(i.bio, 15, Ui.PALE))
+			r.add_child(v)
+			if sim.owns(k[0], i.id):
+				r.add_child(Ui.alt("Take off" if on else "Put on", func(): _wear(k[0], "" if on else i.id)))
+			else:
+				var b := Ui.alt("Buy  %d" % i.cost, func():
+					if sim.buy_wear(k[0], i.id):
+						audio.sfx("mega" if i.cost >= 1000 else "armor", null, 0.8)
+						_wear(k[0], i.id))
+				b.disabled = floorf(sim.coins) < i.cost
+				r.add_child(b)
+			p.add_child(r)
+			_side_box.add_child(p)
+
+
+func _wear(kind: String, id: String) -> void:
+	var f := sim.by_id(_card_for)
+	if f.is_empty():
+		return
+	f[kind] = id
+	audio.sfx("tick", null, 0.7)
+	view.burst(view.actor(f).p + Vector3(0, 0.3, 0.3), 10, Color(0.85, 1, 1), 1.4, 0.8, 1, 0.09, -1)
+	save()
+	refresh()
+	_fill_side()
 
 
 func _buy(id: String) -> void:
@@ -498,8 +569,9 @@ func _guide() -> void:
 	for q in [
 		["Eggs", "You start with one and win another with every match you win. An egg needs five minutes. When it glows, click it."],
 		["What can hatch", "Six common fish (%.1f%% together), three ultra rare ones (%.0f%%) and one mythic (%.1f%%). On top of that a fish can turn out ghost (%.0f%%), reverse (%.1f%%) or holographic (%.1f%%). Most are plain." % [AquaData.ODDS[0], AquaData.ODDS[1], AquaData.ODDS[2], AquaData.VARIANT_ODDS.ghost, AquaData.VARIANT_ODDS.reverse, AquaData.VARIANT_ODDS.holo]],
-		["Food", "Fish are hungry again after a day and starving after two. A fish that is not hungry too long is fully grown after about a day. Food that nobody eats rots."],
-		["Doubloons", "Every pellet a hungry fish eats pays. Grown, rare and special fish pay more."],
+		["Food", "Fish are hungry again after a day and starving after two. A fish that is not hungry is fully grown after about an hour. Food that nobody eats rots."],
+		["Doubloons", "Every happy fish earns some every ten minutes, also while the game is closed. Every pellet a hungry fish eats pays as well. Big, rare and special fish bring in the most."],
+		["Wardrobe", "Hats, glasses and trails. Click a fish, then Dress up. You buy a thing once and all of your fish can wear it, in the tank and in the arena."],
 		["Cleaning", "Fish make droppings and the glass turns green. In a dirty tank they get unhappy, then ill."],
 		["Friends and enemies", "Some kinds like each other and some cannot stand each other, and every two fish also have their own chemistry. Enemies fight. Click a fish to see how it gets along."],
 		["Couples", "Two grown fish who like each other enough bond for life. If they are happy they lay eggs of their own."],
@@ -535,6 +607,7 @@ func _fill_card() -> void:
 	for c in _card_box.get_children():
 		_card_box.remove_child(c)
 		c.queue_free()
+	_card_dress.visible = not f.dead
 	var kind := AquaData.species(f.sp)
 	var n := Ui.field("Name", 18)
 	n.text = f.name
@@ -565,7 +638,8 @@ func _fill_card() -> void:
 	_card_box.add_child(g)
 	var fed: float = sim.at - f.fed
 	var s := "Last fed %s. " % _ago(fed).to_lower()
-	s += "Fully grown." if f.grow >= 1 else ("Too hungry to grow." if f.full <= 0.2 else "Grown in about %d h." % maxi(1, ceili((1 - f.grow) * 24)))
+	s += "Fully grown." if f.grow >= 1 else ("Too hungry to grow." if f.full <= 0.2 else "Grown in about %d min." % maxi(1, ceili((1 - f.grow) * AquaData.GROW / 60)))
+	s += (" Earns %.1f doubloons every ten minutes." % sim.earns(f)) if f.happy >= AquaData.HAPPY else " Not happy enough to earn doubloons."
 	if f.grief > 0:
 		s += " Mourning %s." % f.lost
 	_card_box.add_child(Ui.words(s, 16, Ui.PALE))
@@ -739,6 +813,8 @@ func _click(at: Vector2, down: bool) -> void:
 	if not f.is_empty():
 		audio.sfx("tick", null, 0.6)
 		_look_at(f.id)
+		if _open == "wear":
+			_fill_side()
 		return
 	_look_at(0)
 	_drag = view.decor_at(at)
@@ -807,6 +883,15 @@ func tick(dt: float) -> void:
 
 # the tank acts out what the simulation has decided
 func _react() -> void:
+	for id in sim.tips:
+		var f := sim.by_id(id)
+		if f.is_empty():
+			continue
+		var p: Vector3 = view.actor(f).p
+		for i in mini(8, 1 + int(sim.tips[id])):
+			view.part(p + Vector3(randf_range(-0.3, 0.3), 0.3, 0.4), Vector3(randf_range(-0.8, 0.8), randf_range(1.4, 2.4), 0), 0.15, Color(1, 0.76, 0.16), 1.6, 8, 0.6)
+		audio.sfx("ammo", null, 0.4, 1.5)
+	sim.tips.clear()
 	for e in sim.events:
 		if e.text != "":
 			toast(e.text, {"bond": Color("#ff9fc0"), "egg": Ui.TIN, "ready": Ui.TIN, "eaten": Color("#ff6a5c"), "death": Color("#ff6a5c")}.get(e.what, Ui.CREAM), 7)

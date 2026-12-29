@@ -10,7 +10,7 @@ var hold := 0.0
 var sheet := Image.create_empty(1280, 720, false, Image.FORMAT_RGB8)
 var board := TextureRect.new()
 
-var plan := [
+var plan: Array = [
 	func(): menu.open("setup"),
 	func(): menu._tab("lines"),
 	func(): menu.open("fight"),

@@ -106,6 +106,8 @@ func _ready() -> void:
 	a = make("Ravi")
 	b = make("Ravi") # the same name twice on purpose
 	h.cfg = {"map": 0, "mode": "race", "bots": 4, "skill": 0, "limit": 20, "fill": true}
+	h.my_wear = {"hat": "top", "glasses": "star"}
+	a.my_wear = {"hat": "crown", "trail": "ink"}
 	var end := Links.Loop.new()
 	end.clock = clock
 	h.net.host_with(end)
@@ -117,6 +119,7 @@ func _ready() -> void:
 	h.start()
 	b.net.join_with(Links.Loop.new(end, "9"))
 	run(1.5)
+	print("outfits: ", [who(h, "Ravi").wear, who(b, "Ravi").wear, who(b, "Dana").wear, a.me.wear], " bots ", h.ents.filter(func(e): return e.bot and not e.wear.is_empty()).size())
 	still_bots()
 	print("in the match: ", h.ents.map(func(e): return e.name), " | guest sees ", a.ents.size(), " ", b.ents.size(), " me ", a.me.name, " ", b.me.name, " mode ", a.cfg.mode, " arena ", a.world.d.name)
 	# a guest swims about; everybody should agree where it is

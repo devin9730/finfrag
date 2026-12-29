@@ -236,6 +236,8 @@ func _move_fish(f: Dictionary, dt: float, near: Array) -> void:
 	m.roll = lerpf(m.roll, 0.0, 1 - exp(-dt * 3))
 	m.big = lerpf(m.big, 1.0, 1 - exp(-dt * 8))
 	m.wig += dt * (3.5 + v.length() * 4.5)
+	if f.trail != "" and v.length() > 0.35:
+		Wardrobe.leave(f.trail, dt * 0.7, self, m.p - Swimmer.dir(m.yaw, m.pitch) * s * (1.2 if f.sp == "smiler" else tail(fish_mesh_of(f.sp))), v * -0.1, s * 0.8)
 	if randf() < dt * 0.12:
 		part(m.p + Swimmer.dir(m.yaw, 0) * s * 0.8, Vector3(0, 0.9, 0), randf_range(0.04, 0.09), Color(0.8, 1, 1), 5, 1, -0.6)
 
@@ -250,12 +252,19 @@ func fish_mesh_of(sp: String) -> ArrayMesh:
 	return arena_fish[_index.get(sp, 0)]
 
 
+func _dress(f: Dictionary, t: Transform3D, o: Dictionary) -> void:
+	var with := {"amb": o.amb, "grey": o.grey}
+	for q in Wardrobe.parts(AquaSim.outfit(f), f.sp, now):
+		thing(q[0], t * q[1], with)
+
+
 # draws a fish anywhere, also in the hatching
 func draw_fish(f: Dictionary, t: Transform3D, wig: float, smile := 0.0) -> void:
 	var o := {"amb": _light * 1.12, "look": {"": 0.0, "reverse": 1.0, "holo": 2.0, "ghost": 3.0}[f.var]}
 	o.grey = 0.9 if f.dead else clampf(maxf(0.6 if f.grief > 0 else 0.0, 1 - f.health / 70.0), 0, 0.8)
 	if f.hurt > 3500:
 		o.tint = Vector4(1, 0.2, 0.15, 0.25)
+	_dress(f, t, o)
 	if f.sp == "smiler":
 		if deep.is_empty():
 			DeepCreatures.make(deep)

@@ -16,6 +16,7 @@ var room_setup := RoomSetup.new()
 var aquarium := Aquarium.new()
 var paused := false
 var net_note := ""
+var purse := AquaSim.new() # the doubloons and clothes in the aquarium when it was last saved
 
 var _board_in := 0.0
 var _prize := false # an egg is still due for this match
@@ -24,6 +25,7 @@ var _save_in := 0.0
 
 func _ready() -> void:
 	set_up.read()
+	purse = AquaSim.load_from()
 	add_child(game)
 	net.game = game
 	game.net = net
@@ -33,6 +35,7 @@ func _ready() -> void:
 	view.game = game
 	view.fov = set_up.fov
 	view.my_fish = set_up.fish
+	view.show_wear = wear_of(set_up.fish)
 	add_child(view)
 	audio.view = view
 	audio.game = game
@@ -83,7 +86,36 @@ func _fit() -> void:
 
 func _apply() -> void:
 	game.my_fish = set_up.fish
+	game.my_wear = wear_of(set_up.fish)
+	view.show_wear = game.my_wear
 	game.my_name = set_up.name if set_up.name.strip_edges() != "" else game.fish[set_up.fish].name
+
+
+# what a kind of fish has on. Only things that you own
+func wear_of(i: int) -> Dictionary:
+	var o := Wardrobe.clean(set_up.looks.get(game.fish[i].id))
+	for k in o.keys():
+		if not purse.owns(k, o[k]):
+			o.erase(k)
+	return o
+
+
+# id "" takes it off
+func wear(kind: String, id: String) -> void:
+	var o := wear_of(set_up.fish)
+	if id == "":
+		o.erase(kind)
+	elif purse.owns(kind, id):
+		o[kind] = id
+	set_up.looks[game.fish[set_up.fish].id] = o
+	_apply()
+	_save_soon()
+	net.pick_fish(set_up.fish)
+
+
+func buy_wear(kind: String, id: String) -> bool:
+	purse = AquaSim.buy_from_menu(kind, id)
+	return purse.owns(kind, id)
 
 
 func _to_cfg() -> void:
@@ -134,10 +166,10 @@ func _lines() -> void:
 
 
 func menu_page(id: String) -> void:
-	view.showing = id in ["fish", "setup"]
-	view.show_side = 0.42 if id == "fish" else 0.7
-	view.show_up = 0.42 if id == "fish" else 0.0
-	view.show_size = 1.0 if id == "fish" else 0.55
+	view.showing = id in ["fish", "setup", "dress"]
+	view.show_side = {"fish": 0.42, "dress": 0.55}.get(id, 0.7)
+	view.show_up = {"fish": 0.42, "dress": 0.0}.get(id, 0.0)
+	view.show_size = {"fish": 1.0, "dress": 0.8}.get(id, 0.55)
 	_background()
 
 
@@ -150,6 +182,8 @@ func open_aquarium() -> void:
 
 
 func _aquarium_closed() -> void:
+	purse = AquaSim.load_from()
+	_apply()
 	view.show()
 	view.cam.make_current()
 	view.arena_loaded() # the aquarium has changed the light and the water
@@ -166,6 +200,7 @@ func _give_prize() -> void:
 	_prize = false
 	if game.i_won():
 		AquaSim.win_egg()
+		purse = AquaSim.load_from()
 		hud.say("not", "You won an egg! Open it in The Aquarium", 9)
 		audio.sfx("medal", null, 0.8)
 
@@ -236,6 +271,7 @@ func pick_fish(i: int) -> void:
 	_save_soon()
 	if game.on and game.me != null and net.role != "client":
 		game.me.next_fish = i
+		game.me.next_wear = game.my_wear
 	net.pick_fish(i)
 	menu.draw_card()
 	menu.refresh()

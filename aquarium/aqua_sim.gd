@@ -16,6 +16,7 @@ var stored := 1 # eggs won but not placed yet
 var coins := 10.0
 var decor: Array = [] # {id, x, z, flip}
 var owned := {} # decorations bought and not placed: how many
+var wardrobe: Array = [] # hats, glasses and trails you own, as "hat:crown". Every fish may wear them
 var poops: Array = [] # [x, z]
 var algae := PackedFloat32Array() # COLS x ROWS patches on the glass, 0 to 1
 var bonds := {} # "3:7": {s: how they get on, -100 to 100, c: chemistry, k: "" / "bond" / "family"}
@@ -27,6 +28,7 @@ var fresh := true # never opened
 var seen := {} # species ever hatched, with their variants
 
 var events: Array = []
+var tips := {} # what each fish has earned by being happy since the screen last looked
 var rng := RandomNumberGenerator.new()
 var _pair_wait := 0.0
 
@@ -108,7 +110,7 @@ func hatch(id: int) -> Dictionary:
 	var f := {
 		"id": e.id, "sp": e.sp, "var": e.var, "name": _name(), "born": at, "grow": 0.0, "full": 0.7, "happy": 75.0,
 		"health": 100.0, "poop": 0.0, "fed": at, "mate": 0, "grief": 0.0, "lost": "", "rest": 0.0, "parents": e.parents,
-		"dead": false, "why": "", "x": e.x, "hurt": 0.0, "foes": 0,
+		"dead": false, "why": "", "x": e.x, "hurt": 0.0, "foes": 0, "tip": 0.0, "hat": "", "glasses": "", "trail": "",
 	}
 	for o in fish:
 		if o.dead:
@@ -160,6 +162,12 @@ func eat(f: Dictionary) -> float:
 	return pay
 
 
+# what a happy fish earns every ten minutes: rare ones more, big ones more, special looks more
+func earns(f: Dictionary) -> float:
+	var kind := AquaData.species(f.sp)
+	return AquaData.EARN[kind.rare] * AquaData.VARIANT_PAY[f.var] * kind.size * (0.25 + 0.75 * f.grow)
+
+
 # food nobody ate rots
 func rot() -> void:
 	var i := rng.randi() % algae.size()
@@ -181,6 +189,27 @@ func buy(id: String) -> bool:
 	coins -= d.cost
 	owned[id] = int(owned.get(id, 0)) + 1
 	return true
+
+
+func owns(kind: String, id: String) -> bool:
+	return id == "" or Wardrobe.key(kind, id) in wardrobe
+
+
+func buy_wear(kind: String, id: String) -> bool:
+	var i := Wardrobe.find(kind, id)
+	if i.is_empty() or owns(kind, id) or floorf(coins) < i.cost:
+		return false
+	coins -= i.cost
+	wardrobe.append(Wardrobe.key(kind, id))
+	return true
+
+
+static func outfit(f: Dictionary) -> Dictionary:
+	var o := {}
+	for k in ["hat", "glasses", "trail"]:
+		if f.get(k, "") != "":
+			o[k] = f[k]
+	return o
 
 
 func set_down(id: String, x: float, z: float) -> Dictionary:
@@ -304,7 +333,7 @@ func _pairs(dt: float) -> void:
 				var parent := by_id(p)
 				if not parent.is_empty() and not parent.dead and enemies(parent, e):
 					angry = true
-			if angry and _chance(0.015 * (1 - hiding()), h):
+			if angry and _chance(0.35 * (1 - hiding()), h):
 				c.why = "was eaten by " + e.name
 				_happen("eaten", e, c, "%s ate little %s." % [e.name, c.name])
 				_die(c, true)
@@ -427,6 +456,13 @@ func step(dt: float) -> void:
 		if f.health <= 0:
 			_die(f)
 			continue
+		if f.happy >= AquaData.HAPPY:
+			f.tip += dt
+			while f.tip >= AquaData.EARN_EVERY:
+				f.tip -= AquaData.EARN_EVERY
+				var pay := earns(f)
+				coins += pay
+				tips[f.id] = tips.get(f.id, 0.0) + pay
 		f.poop += h / 8 * (0.35 + 0.65 * f.grow) * (1.0 if f.full > 0.05 else 0.0)
 		while f.poop >= 1:
 			f.poop -= 1
@@ -448,7 +484,7 @@ func step(dt: float) -> void:
 func pack() -> Dictionary:
 	return {
 		"version": VERSION, "at": at, "fresh": fresh, "coins": coins, "stored": stored, "next_id": next_id, "fish": fish, "eggs": eggs,
-		"decor": decor, "owned": owned, "poops": poops, "algae": Array(algae), "bonds": bonds, "diary": diary, "lost": lost, "seen": seen,
+		"decor": decor, "owned": owned, "wardrobe": wardrobe, "poops": poops, "algae": Array(algae), "bonds": bonds, "diary": diary, "lost": lost, "seen": seen,
 	}
 
 
@@ -488,11 +524,14 @@ func _unpack(v: Dictionary) -> void:
 	for q in v.get("fish", []):
 		var f := {
 			"id": 0, "sp": "gold", "var": "", "name": "Fish", "born": 0.0, "grow": 0.0, "full": 0.5, "happy": 50.0, "health": 100.0, "poop": 0.0,
-			"fed": 0.0, "mate": 0, "grief": 0.0, "lost": "", "rest": 0.0, "parents": [], "dead": false, "why": "", "x": 0.0, "hurt": 0.0, "foes": 0,
+			"fed": 0.0, "mate": 0, "grief": 0.0, "lost": "", "rest": 0.0, "parents": [], "dead": false, "why": "", "x": 0.0, "hurt": 0.0, "foes": 0, "tip": 0.0, "hat": "", "glasses": "", "trail": "",
 		}
 		_fill(f, q)
 		if q.get("unnamed", false):
 			f["unnamed"] = true
+		for k in Wardrobe.KINDS:
+			if Wardrobe.find(k[0], f[k[0]]).is_empty():
+				f[k[0]] = ""
 		if not f.var in AquaData.VARIANTS:
 			f.var = ""
 		fish.append(f)
@@ -508,6 +547,9 @@ func _unpack(v: Dictionary) -> void:
 		decor.append(d)
 	for k in v.get("owned", {}):
 		owned[k] = int(v.owned[k])
+	for k in v.get("wardrobe", []):
+		if k is String and not k in wardrobe:
+			wardrobe.append(k)
 	for q in v.get("poops", []):
 		poops.append([float(q[0]), float(q[1])])
 	var a: Array = v.get("algae", [])
@@ -539,3 +581,11 @@ static func win_egg(path := FILE) -> void:
 	var s := load_from(path)
 	s.stored += 1
 	s.save(path)
+
+
+# buying something for the arena, from the menu. The time in the tank does not move here either
+static func buy_from_menu(kind: String, id: String, path := FILE) -> AquaSim:
+	var s := load_from(path)
+	if s.buy_wear(kind, id):
+		s.save(path)
+	return s

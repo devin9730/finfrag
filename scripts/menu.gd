@@ -43,6 +43,12 @@ var _roster_b: Array[Button] = []
 var _plate: VBoxContainer
 var _swap_text: Label
 var _swap_b: Button
+var _shop_tabs := {} # hats, glasses, trails
+var _shop_list: VBoxContainer
+var _shop_kind := "hat"
+var _shop_note: Label
+var _coins: Label
+var _try := {} # things that the fish beside the menu tries on before you pay
 var _tabs := {} # name: [button, its page]
 var _xh_view := Control.new()
 var _xh_name: Label
@@ -58,7 +64,8 @@ var _closed: VBoxContainer
 var _hosting: VBoxContainer
 var _lan_box: VBoxContainer
 var _room_box: VBoxContainer
-var _addresses: Label
+var _addresses: VBoxContainer
+var _shown_addresses := ["?"]
 var _code: Label
 var _invite: LineEdit
 var _addr: LineEdit
@@ -94,6 +101,7 @@ func _ready() -> void:
 	_make_fight()
 	_make_friends()
 	_make_fish()
+	_make_dress()
 	_make_setup_page()
 
 	_bottom.anchor_top = 1
@@ -109,7 +117,7 @@ func _ready() -> void:
 	gap.size_flags_horizontal = SIZE_EXPAND_FILL
 	gap.mouse_filter = MOUSE_FILTER_IGNORE
 	_bottom.add_child(gap)
-	_go = _item("FIGHT", _fight, 48)
+	_go = _item("FIGHT", _go_on, 48)
 	_bottom.add_child(_go)
 	add_child(_bottom)
 	show_pause(false)
@@ -348,7 +356,7 @@ func open(id: String) -> void:
 		for p in _pages[k]:
 			p.visible = k == id
 	var front := id == "main"
-	_title.text = {"main": "PAUSED" if pausing and net.role == "" else ("THE MATCH GOES ON" if pausing else "FINFRAG"), "fight": "CHOOSE YOUR WATERS" if not pausing else "THE MATCH", "friends": "MULTIPLAYER", "fish": "YOUR FISH", "setup": "SETUP"}[id]
+	_title.text = {"main": "PAUSED" if pausing and net.role == "" else ("THE MATCH GOES ON" if pausing else "FINFRAG"), "fight": "CHOOSE YOUR WATERS" if not pausing else "THE MATCH", "friends": "MULTIPLAYER", "fish": "YOUR FISH", "dress": "DRESS UP", "setup": "SETUP"}[id]
 	_title.add_theme_font_size_override("font_size", 104 if front and not pausing else (74 if front else 58))
 	_title.offset_top = 18 if front else 22
 	_title.offset_bottom = _title.offset_top + (130 if front else 76)
@@ -357,8 +365,11 @@ func open(id: String) -> void:
 	_smoke.material.set_shader_parameter("lean", 0.0 if front else -1.0)
 	_smoke.material.set_shader_parameter("thick", (0.42 if front else 0.36) + (0.16 if pausing else 0.0))
 	boss.menu_page(id)
+	_try = {}
 	if id == "fish":
 		draw_card()
+	elif id == "dress":
+		draw_dress()
 	refresh()
 	var first: Control = _back
 	match id:
@@ -375,7 +386,7 @@ func back() -> bool:
 	if page == "main" or page == "":
 		return false
 	boss.audio.sfx("tick", null, 0.6, 0.6)
-	open("main")
+	open("fish" if page == "dress" else "main")
 	return true
 
 
@@ -454,8 +465,13 @@ func sync() -> void:
 		_show_value(k, set_up.get(k))
 
 
-func _fight() -> void:
-	if pausing:
+# the word at the bottom right
+func _go_on() -> void:
+	if page == "fish":
+		open("dress")
+	elif page == "dress":
+		_pay()
+	elif pausing:
 		boss.restart()
 	else:
 		boss.play()
@@ -491,6 +507,12 @@ func refresh() -> void:
 			_go.text = "RESTART WITH THIS"
 	elif net.role == "host":
 		_go.text = "START FOR EVERYONE"
+	if page == "fish":
+		_go.visible = not live
+		_go.disabled = false
+		_go.text = "DRESS UP"
+	elif page == "dress":
+		_go_dress()
 	_swap_text.visible = live
 	_swap_b.visible = false
 	if live and game.me != null:
@@ -552,6 +574,102 @@ func draw_card() -> void:
 	_plate.add_child(Ui.words(f.ab + ". " + f.abText, 19, HOT))
 
 
+# ---------- hats, glasses and trails ----------
+
+func _make_dress() -> void:
+	var v := _page("dress", 0.04, 0.47)
+	v.add_theme_constant_override("separation", 2)
+	_coins = Ui.label("", 24, HOT)
+	v.add_child(_coins)
+	var names := game.fish.map(func(f): return f.name)
+	_row(v, "Your fish", _choice("dress", names, range(names.size()), set_up.fish, func(i):
+		_try = {}
+		boss.pick_fish(i)
+		draw_dress()))
+	var r := Ui.row(0)
+	for k in Wardrobe.KINDS:
+		var b := _item(k[1].to_upper(), func():
+			_shop_kind = k[0]
+			draw_dress(), 28)
+		b.custom_minimum_size.y = 40
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		r.add_child(b)
+		_shop_tabs[k[0]] = b
+	v.add_child(r)
+	_shop_list = Ui.column(0)
+	v.add_child(_shop_list)
+	_shop_note = Ui.words("", 18, ASH)
+	_shop_note.custom_minimum_size.y = 48
+	v.add_child(_shop_note)
+
+
+func draw_dress() -> void:
+	_show_value("dress", set_up.fish)
+	for k in _shop_tabs:
+		_ink(_shop_tabs[k], HOT if k == _shop_kind else BLOOD)
+	for c in _shop_list.get_children():
+		_shop_list.remove_child(c)
+		c.queue_free()
+	var on: Dictionary = boss.wear_of(set_up.fish)
+	var look := on.merged(_try, true)
+	for i in [{"id": "", "name": "Nothing", "cost": 0}] + Wardrobe.ITEMS[_shop_kind]:
+		var mine: bool = boss.purse.owns(_shop_kind, i.id)
+		var worn: bool = on.get(_shop_kind, "") == i.id
+		var seen: bool = look.get(_shop_kind, "") == i.id
+		var b := Button.new()
+		b.add_theme_font_override("font", Ui.plain())
+		b.add_theme_font_size_override("font_size", 20)
+		Ui.paint(b, Color(1, 0.25, 0.1, 0.22) if seen else Color(0, 0, 0, 0), Color(1, 0.25, 0.1, 0.16), HOT if seen else BONE, 2, Vector2(12, 0))
+		b.add_theme_stylebox_override("focus", Ui.edged(Color(0, 0, 0, 0), 2, Vector2(12, 0), EDGE, 1))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.text = i.name
+		var price := Ui.label("Wearing" if worn else ("" if i.id == "" else ("Yours" if mine else str(i.cost))), 20, HOT if worn or not mine and i.cost <= boss.purse.coins else ASH)
+		price.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		price.offset_right = -12
+		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		price.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		b.add_child(price)
+		b.pressed.connect(func(): _choose(i.id))
+		_shop_list.add_child(b)
+	boss.view.show_wear = look
+	refresh()
+
+
+# puts it on if it is yours, and only lets the fish try it if not
+func _choose(id: String) -> void:
+	boss.audio.sfx("tick", null, 0.6)
+	if boss.purse.owns(_shop_kind, id):
+		_try.erase(_shop_kind)
+		boss.wear(_shop_kind, id)
+	else:
+		_try[_shop_kind] = id
+	draw_dress.call_deferred()
+
+
+func _go_dress() -> void:
+	var money := int(boss.purse.coins)
+	_coins.text = "%d doubloons" % money
+	var i := Wardrobe.find(_shop_kind, _try.get(_shop_kind, ""))
+	_go.visible = not i.is_empty()
+	if i.is_empty():
+		_shop_note.text = "Happy fish in The Aquarium earn doubloons. What they made since your last visit is added when you open it."
+		return
+	_shop_note.text = i.bio
+	_go.disabled = money < i.cost
+	_go.text = "BUY FOR %d" % i.cost if money >= i.cost else "%d SHORT" % (i.cost - money)
+
+
+func _pay() -> void:
+	var id: String = _try.get(_shop_kind, "")
+	if id == "" or not boss.buy_wear(_shop_kind, id):
+		draw_dress()
+		return
+	boss.audio.sfx("mega" if Wardrobe.find(_shop_kind, id).cost >= 1000 else "armor", null, 0.8)
+	_try.erase(_shop_kind)
+	boss.wear(_shop_kind, id)
+	draw_dress()
+
+
 # ---------- playing with friends ----------
 
 func _make_friends() -> void:
@@ -592,7 +710,7 @@ func _make_friends() -> void:
 	v.add_child(_hosting)
 	_lan_box = Ui.column(2)
 	_lan_box.add_child(Ui.words("Friends type one of these into their own Finfrag:", 18, BONE))
-	_addresses = Ui.words("", 24, HOT)
+	_addresses = Ui.column(5)
 	_lan_box.add_child(_addresses)
 	_lan_box.add_child(Ui.words("Using Hamachi? Turn it on before you host and its address appears here. If Windows asks, allow Finfrag on private and public networks.", 16, ASH))
 	_hosting.add_child(_lan_box)
@@ -604,8 +722,7 @@ func _make_friends() -> void:
 	_invite = _field("")
 	_invite.editable = false
 	r.add_child(_invite)
-	var copy := _small("Copy invite", func(): DisplayServer.clipboard_set(_invite.text))
-	r.add_child(copy)
+	r.add_child(_copy("Copy invite", func(): return _invite.text))
 	_room_box.add_child(r)
 	_hosting.add_child(_room_box)
 	var fill := CheckBox.new()
@@ -677,7 +794,7 @@ func _draw_friends() -> void:
 			if net.link is Links.Lan:
 				var l := Links.addresses()
 				var port: int = net.link.port
-				_addresses.text = "No network found yet. Connect to Wi-Fi or turn on Hamachi." if l.is_empty() else "\n".join(l.map(func(a): return "%s: %s:%d" % [a[0], a[1], port]))
+				_draw_addresses(l.map(func(a): return [a[0], "%s:%d" % [a[1], port]]))
 			elif net.link is Links.Room:
 				_code.text = net.link.code
 				_invite.text = net.link.base + "/#" + net.link.code
@@ -689,6 +806,40 @@ func _draw_friends() -> void:
 	_msg.visible = s != ""
 	_names.text = "In: " + ", ".join(net.names)
 	_names.visible = not net.names.is_empty() and role != ""
+
+
+# one line for each address, with a button that copies it
+func _draw_addresses(l: Array) -> void:
+	if l == _shown_addresses: # this is asked often, and a new button would lose the click on the old one
+		return
+	_shown_addresses = l
+	for c in _addresses.get_children():
+		_addresses.remove_child(c)
+		c.queue_free()
+	if l.is_empty():
+		_addresses.add_child(Ui.words("No network found yet. Connect to Wi-Fi or turn on Hamachi.", 20, HOT))
+	for a in l:
+		var r := Ui.row(12)
+		var v := Ui.column(0)
+		v.add_child(Ui.label(a[0], 16, ASH))
+		v.add_child(Ui.label(a[1], 24, HOT))
+		r.add_child(v)
+		r.add_child(_copy("Copy IP", func(): return a[1]))
+		_addresses.add_child(r)
+
+
+# a button that copies something and says so for a moment
+func _copy(text: String, what: Callable) -> Button:
+	var b := _small(text, func(): pass)
+	b.custom_minimum_size.x = 120
+	b.size_flags_vertical = SIZE_SHRINK_CENTER
+	b.pressed.connect(func():
+		DisplayServer.clipboard_set(what.call())
+		b.text = "Copied"
+		var t := b.create_tween()
+		t.tween_interval(1.5)
+		t.tween_callback(func(): b.text = text))
+	return b
 
 
 # ---------- setup ----------

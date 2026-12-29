@@ -27,6 +27,8 @@ func win(mode: String, mine: int, theirs: int) -> int:
 	set_up.mode = mode
 	set_up.bots = 3
 	play()
+	if mode == "ffa" and mine > theirs:
+		check("your fish wears it in the match", game.me.wear.get("hat", "") == "party")
 	var before := AquaSim.load_from().stored
 	for e in game.ents:
 		e.frags = theirs if e.team != game.me.team or mode != "team" else 0
@@ -101,11 +103,40 @@ var plan := [
 		skip += 20 * 3600
 		open_aquarium()
 		check("twenty hours later it has grown", aquarium.sim.fish[0].grow > 0.7 and aquarium.sim.fish[0].name == "Finlay" and aquarium.sim.owned.wood == 1, aquarium.sim.fish[0].grow)
-		aquarium._look_at(aquarium.sim.fish[0].id),
+		aquarium._look_at(aquarium.sim.fish[0].id)
+		aquarium.sim.coins = 200
+		aquarium._card_dress.pressed.emit()
+		check("the wardrobe opens for the fish on the card", aquarium._open == "wear" and aquarium._side.visible)
+		check("buys and puts on", aquarium.sim.buy_wear("hat", "party"))
+		aquarium._wear("hat", "party")
+		check("the fish wears it", aquarium.sim.fish[0].hat == "party" and aquarium.sim.coins == 140),
 	func():
 		aquarium.back()
 		aquarium.back()
+		aquarium.back()
 		check("Esc closes step by step", not aquarium.visible)
+		pick_fish(6)
+		menu.open("fish")
+		menu._go.pressed.emit()
+		check("from your fish to the dressing page", menu.page == "dress" and menu._coins.text == "140 doubloons", menu._coins.text)
+		menu._choose("party")
+		check("a hat from the tank fits your fighter", set_up.looks.gold == {"hat": "party"} and game.my_wear == {"hat": "party"})
+		menu._choose("crown")
+		menu.draw_dress()
+		check("trying on costs nothing and is not worn", view.show_wear == {"hat": "crown"} and game.my_wear == {"hat": "party"} and menu._go.disabled, menu._go.text)
+		menu._shop_kind = "trail"
+		menu._choose("bubbles")
+		menu.draw_dress()
+		check("can be bought", not menu._go.disabled and menu._go.text == "BUY FOR 50", menu._go.text)
+		menu._go.pressed.emit()
+		check("bought and worn", game.my_wear == {"hat": "party", "trail": "bubbles"} and AquaSim.load_from().coins == 90 and AquaSim.load_from().fish[0].hat == "party", game.my_wear)
+		pick_fish(1)
+		check("another fish has its own outfit", game.my_wear == {})
+		pick_fish(6)
+		check("and the first keeps its own", game.my_wear.size() == 2)
+		menu.back()
+		check("back goes to your fish", menu.page == "fish")
+		menu._shop_kind = "hat"
 		check("winning gives an egg", win("ffa", 20, 3) == 1)
 		check("losing does not", win("ffa", 3, 20) == 0)
 		check("team win", win("team", 20, 3) == 1)

@@ -7,7 +7,7 @@ const HOUR := 3600.0
 const DAY := 86400.0
 
 const HATCH := 5 * MINUTE # from placing an egg until it is ready
-const GROW := DAY # from hatching to full size, as long as the fish is not hungry
+const GROW := HOUR # from hatching to full size, as long as the fish is not hungry
 const HUNGRY_AFTER := 48 * HOUR # from full to starving
 const PELLET := 0.08 # how much one pellet fills a fish
 const ROOM := 14 # fish and eggs that fit into the tank
@@ -39,6 +39,11 @@ const INHERIT := 0.25 # chance that a child takes after a parent who is not plai
 # doubloons for one eaten pellet, before the fish's size is counted
 const PAY := [2.0, 5.0, 12.0]
 const VARIANT_PAY := {"": 1.0, "ghost": 1.5, "reverse": 1.75, "holo": 3.0}
+
+# a happy fish also earns by itself: this much each time when it is grown, before its size and look are counted
+const EARN_EVERY := 10 * MINUTE
+const EARN := [1.5, 4.0, 10.0]
+const HAPPY := 60.0 # how happy it has to be, out of 100
 
 # hide is how well small fish can hide in it
 const DECOR := [

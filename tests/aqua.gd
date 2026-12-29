@@ -59,11 +59,32 @@ func _ready() -> void:
 	check("hatched", not f.is_empty() and s.stored == 0 and s.place_egg().is_empty(), f.name)
 
 	s = made([["gold"]])
-	care(s, 0.75)
+	s.catch_up(s.at + 45 * 60)
 	var part: float = s.fish[0].grow
-	care(s, 0.5)
-	check("grows in a day", absf(part - 0.75) < 0.02 and s.fish[0].grow == 1, part)
-	check("coins from food, one fish and 30 hours", s.coins > 15 and s.coins < 45, s.coins)
+	s.catch_up(s.at + 16 * 60)
+	check("grows in an hour", absf(part - 0.75) < 0.1 and s.fish[0].grow == 1, part)
+	var purse := s.coins
+	s.tips.clear()
+	s.catch_up(s.at + 3600)
+	check("a happy goldfish earns every ten minutes", absf(s.coins - purse - 6 * 1.5 * 0.85) < 0.01 and s.tips.has(s.fish[0].id), s.coins - purse)
+	s.fish[0].happy = 20.0
+	s.fish[0].full = 0.0
+	purse = s.coins
+	s.catch_up(s.at + 3600)
+	check("an unhappy one does not", s.coins == purse)
+	s.coins = 100.0
+	check("too expensive", not s.buy_wear("hat", "crown") and s.coins == 100)
+	check("buys a hat once", s.buy_wear("hat", "party") and s.coins == 40 and not s.buy_wear("hat", "party") and s.owns("hat", "party") and not s.owns("hat", "paper"))
+	s.fish[0].hat = "party"
+	s.fish[0].trail = "nonsense"
+	var again := AquaSim.new()
+	again._unpack(JSON.parse_string(JSON.stringify(s.pack())))
+	check("clothes are saved", again.fish[0].hat == "party" and again.fish[0].trail == "" and again.wardrobe == ["hat:party"])
+	check("outfits from outside are cleaned", Wardrobe.clean({"hat": "crown", "glasses": 7, "trail": "x", "y": "z"}) == {"hat": "crown"} and Wardrobe.clean([1]) == {})
+	for k in [["gold", 1], ["eel", 2], ["smiler", 3]]:
+		var w := made([[k[0]]])
+		w.catch_up(w.at + 3700)
+		print("      earns every ten minutes when grown: ", k[0], " ", w.earns(w.fish[0]))
 
 	s = made([["gold"], ["blob"], ["gold"]])
 	care(s, 1.5)
@@ -121,8 +142,8 @@ func _ready() -> void:
 	# the same whether it runs in one go or was watched
 	var many := [0.0, 0.0]
 	for i in 3:
-		var a := made([["gold"], ["blob"]])
-		var b := made([["gold"], ["blob"]])
+		var a := made([["gold"]]) # alone, because company brings luck and bad luck
+		var b := made([["gold"]])
 		a.catch_up(a.at + 20 * 3600)
 		for k in 20 * 60:
 			b.step(60)

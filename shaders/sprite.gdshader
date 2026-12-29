@@ -4,7 +4,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, blend_premul_alpha, depth_draw_never, skip_vertex_transform;
 #include "common.gdshaderinc"
 
-// kinds: 0 glow, 1 bubble, 2 smoke, 3 beam, 4 diamond, 5 ring, 6 solid bubble
+// kinds: 0 glow, 1 bubble, 2 smoke, 3 beam, 4 diamond, 5 ring, 6 solid bubble, 7 heart, 8 coin, 9 star
 varying vec3 p;
 varying vec2 uv0;
 varying vec4 c0;
@@ -40,6 +40,13 @@ else if(kind<2.5){a=smoothstep(1.,.1,r)*c0.a*f;o=vec4(c0.rgb*a,a);}
 else if(kind<3.5){a=1.-abs(uv0.y);a=a*a+pow(a,10.);o=vec4(c0.rgb*a*c0.a*f,0.0);}
 else if(kind<4.5){a=step(abs(uv0.x)+abs(uv0.y),1.)*c0.a*f;o=vec4(c0.rgb*a,a);}
 else if(kind<5.5){a=smoothstep(1.,.93,r)*smoothstep(.55,.93,r)*c0.a*f;o=vec4(c0.rgb*a,a*.15);}
+else if(kind>6.5){
+	vec2 q=uv0;vec3 c=c0.rgb;
+	if(kind<7.5){q=q*1.25+vec2(0.0,-0.12);float h=dot(q,q)-1.;a=step(h*h*h-q.x*q.x*q.y*q.y*q.y,0.0);}
+	else if(kind<8.5){a=smoothstep(1.,.92,r);c*=(r>.72?1.15:.8);c+=(1.-smoothstep(.1,.3,abs(q.x+q.y*.4)))*.25;}
+	else{float an=atan(q.x,q.y)/6.2831853*5.;a=step(r,mix(1.,.42,abs(fract(an+.5)-.5)*2.));}
+	a*=c0.a*f;o=vec4(c*a,a);
+}
 else{a=smoothstep(1.,.86,r)*c0.a*mix(1.,f,.4);vec3 q=c0.rgb*(.8+.16*uv0.y+.3*smoothstep(.6,.95,r))+(1.-smoothstep(.12,.34,length(uv0-vec2(-.34,.38))))*.6;o=vec4(q*a,a);}
 	ALBEDO = lin(o.rgb);
 	ALPHA = clamp(o.a, 0.0, 1.0);

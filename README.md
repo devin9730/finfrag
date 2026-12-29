@@ -31,7 +31,16 @@ and buy decorations with the doubloons they earn. There are ten species, three o
 ghost, reverse and holographic looks. Fish make friends and enemies, pair up, have children and mourn. Every match you
 win earns another egg. Time in the tank goes on while the game is closed. The Guide button in the tank explains it all.
 
+Fish are grown after about an hour. A happy fish earns doubloons every ten minutes, more if it is big or rare, also
+while the game is closed.
+
 All odds, prices and times are in `aquarium/aqua_data.gd`.
+
+## Hats, glasses and trails
+
+Doubloons also buy ten hats, five pairs of glasses and six trails. Each is bought once and then fits every fish: in the
+tank (click a fish, then Dress up) and in the arena (Your fish > Dress up), where each kind of fish has an outfit of its
+own. Other players see what you wear. Prices, models and where each fish has its head and eyes: `content/wardrobe.gd`.
 
 ## The menu
 
@@ -44,7 +53,7 @@ matches the line has the colour of the team.
 
 Everyone needs this version. It cannot play with the browser version of Finfrag.
 
-- **Network and Hamachi:** the host clicks "Host on this network" and tells the others the address it shows.
+- **Network and Hamachi:** the host clicks "Host on this network" and sends the others the address it shows (Copy IP).
 - **Online:** the host needs a free room service at Cloudflare, once (menu: Multiplayer > Online room service). Then "Host online"
   gives a code and an invite.
 

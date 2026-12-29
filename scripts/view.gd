@@ -16,6 +16,7 @@ var line_alpha := 0.8
 var line_width := 2.5
 var line_colour := Color("#ffc62e")
 var line_own := false # everybody in the colour of their own kind instead
+var show_wear := {} # what it has on
 var showing := true # the fish beside the menu
 var show_side := 0.4 # where it is, from the middle (0) to the right edge (1)
 var show_up := 0.0
@@ -293,20 +294,10 @@ func advance(dt: float) -> void:
 				e.trail = 0
 			elif randf() < dt * 14:
 				part(e.p + Vector3(randf_range(-0.3, 0.3), randf_range(0.2, 1.4), randf_range(-0.3, 0.3)), Vector3(0, randf_range(0.2, 0.8), 0), randf_range(0.06, 0.16), Color(0.8, 1, 1), 0.9, 1, -0.6)
-	var k := exp(-dt * 1.6)
-	var gone := false
-	for q in parts:
-		q[4] -= dt
-		var v: Vector3 = q[1]
-		v.y -= q[7] * dt
-		v *= k
-		q[1] = v
-		q[0] += v * dt
-		q[2] += q[8] * dt
-		if q[4] <= 0:
-			gone = true
-	if gone:
-		parts = parts.filter(func(q): return q[4] > 0)
+		# your own trail would only float in front of your eyes, and a hidden anglerfish leaves none
+		if e.wear.has("trail") and e != game.me and not e.dead and e.cloak <= 0 and e.v.length() > 2.5:
+			Wardrobe.leave(e.wear.trail, dt, self, e.mid() - Swimmer.dir(e.yaw, 0) * tail(fish_mesh[e.fi]), e.v * 0.12)
+	_age_parts(dt)
 	for q in fxs:
 		q[4] -= dt
 	fxs = fxs.filter(func(q): return q[4] > 0)
@@ -324,6 +315,23 @@ func advance(dt: float) -> void:
 		q[3] += dt * q[1].length() * 0.8
 	bones = bones.filter(func(q): return q[4] > 0)
 	shake = maxf(0, shake - dt * 2.4)
+
+
+func _age_parts(dt: float) -> void:
+	var k := exp(-dt * 1.6)
+	var gone := false
+	for q in parts:
+		q[4] -= dt
+		var v: Vector3 = q[1]
+		v.y -= q[7] * dt
+		v *= k
+		q[1] = v
+		q[0] += v * dt
+		q[2] += q[8] * dt
+		if q[4] <= 0:
+			gone = true
+	if gone:
+		parts = parts.filter(func(q): return q[4] > 0)
 
 
 # the slow life of The Bottom, and what happens when you stare at it. Returns true when you have been eaten
@@ -520,6 +528,7 @@ func draw(dt: float) -> void:
 		if game.on:
 			_draw_match()
 		else:
+			_age_parts(dt)
 			if showing:
 				_draw_shown(dt)
 		if game.world.dark:
@@ -655,13 +664,18 @@ func _draw_arena() -> void:
 		sprite(p, 1.9 if k == "frenzy" else 1.05, c, 0.55 if k == "frenzy" else 0.28)
 
 
+# how far behind the middle of a fish its tail ends
+static func tail(m: Mesh) -> float:
+	return m.get_aabb().end.z * 0.95
+
+
 func fish_place(e: Swimmer) -> Transform3D:
 	var roll := clampf(e.v.dot(e.side()) * -0.028, -0.35, 0.35)
 	return place(e.p + e.so + Vector3(0, 0.95 + sin(e.wig * 0.35) * 0.05 + e.step, 0), e.yaw, e.pitch * 0.7, roll, Vector3.ONE * (1.38 if e.puff > 0 else 1.0))
 
 
 # mark is the number of its outline, from 1 on, or 0 for none
-func _draw_fish(t: Transform3D, fi: int, gun: int, wig: float, amb: Vector3, o: Dictionary, mark := 0, line := Color.WHITE) -> void:
+func _draw_fish(t: Transform3D, fi: int, gun: int, wig: float, amb: Vector3, o: Dictionary, mark := 0, line := Color.WHITE, wear := {}) -> void:
 	var f: Dictionary = game.fish[fi]
 	var with := o.duplicate()
 	with.wig = Vector4(wig * 1.6, f.get("wig", 0.1), 4.4 if f.id == "eel" else 2.3, 0)
@@ -679,6 +693,10 @@ func _draw_fish(t: Transform3D, fi: int, gun: int, wig: float, amb: Vector3, o: 
 		ring(fish_mesh[fi], t, mark, line, with.wig)
 		if gun != Weapons.NET: # a line round every string would hide the net
 			ring(gun_mesh[gun], held, mark, line)
+	for q in Wardrobe.parts(wear, f.id, now):
+		model(q[0], t * q[1], amb, o)
+		if mark and q[2] == "hat":
+			ring(q[0], t * q[1], mark, line)
 
 
 func line_of(e: Swimmer) -> Color:
@@ -706,7 +724,7 @@ func _draw_match() -> void:
 		elif e.safe > 0:
 			o.tint = Vector4(0.6, 1, 1, 0.35)
 		mark += 1
-		_draw_fish(fish_place(e), e.fi, e.w, e.wig, _light_on(e), o, mark, line_of(e))
+		_draw_fish(fish_place(e), e.fi, e.w, e.wig, _light_on(e), o, mark, line_of(e), e.wear)
 		if game.cfg.mode == "team":
 			sprite(e.p + Vector3(0, 2.25, 0), 0.16, TEAM_COLOURS[e.team], 1, 4)
 		if e.mz > 0 and e.w:
@@ -739,7 +757,12 @@ func _draw_shown(dt: float) -> void:
 	_shown.wig += dt * 6
 	_shown.t += dt
 	var l := (game.world.light_at(_shown.p) * 1.05 + Vector3.ONE * (0.035 if game.world.dark else 0.12)).min(Vector3.ONE * 1.7)
-	_draw_fish(place(_shown.p + Vector3(0, sin(_shown.wig * 0.35) * 0.05, 0), cy + PI + 0.75 + sin(_shown.t * 0.45) * 0.75, 0, 0, Vector3.ONE * show_size), my_fish, Weapons.TORPEDO, _shown.wig, l, {}, 1, Color(Color(game.fish[my_fish].col) if line_own else line_colour, line_alpha))
+	var turn: float = cy + PI + 0.75 + sin(_shown.t * 0.45) * 0.75
+	var at: Vector3 = _shown.p + Vector3(0, sin(_shown.wig * 0.35) * 0.05, 0)
+	_draw_fish(place(at, turn, 0, 0, Vector3.ONE * show_size), my_fish, Weapons.TORPEDO, _shown.wig, l, {}, 1, Color(Color(game.fish[my_fish].col) if line_own else line_colour, line_alpha), show_wear)
+	if show_wear.has("trail"):
+		var ahead := Swimmer.dir(turn, 0)
+		Wardrobe.leave(show_wear.trail, dt, self, at - ahead * tail(fish_mesh[my_fish]) * show_size, ahead * -3.2 * show_size, show_size)
 
 
 # your own weapon, drawn small and close so that it never sinks into a wall

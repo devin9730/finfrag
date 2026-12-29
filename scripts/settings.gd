@@ -21,6 +21,7 @@ var lo := 0.8 # how solid that line is
 var lw := 2.5 # how wide
 var scene := 3 # the arena behind the menu, or -1 for the one you play in
 var fish := 0
+var looks := {} # what each kind of fish wears: {"gold": {"hat": "crown"}}
 var name := ""
 var map := 0
 var mode := "ffa"
@@ -35,7 +36,7 @@ const LIMITS := {
 	"sens": [0.4, 7.0], "fov": [75.0, 125.0], "vol": [0.0, 1.0], "music": [0.0, 1.0], "res": [0.25, 1.0], "xh": [0, 11],
 	"xo": [0.1, 1.0], "xs": [0.5, 2.0], "xc": [0, 7], "lc": [0, 7], "lo": [0.0, 1.0], "lw": [1.0, 6.0], "scene": [-1, 5], "fish": [0, 7], "map": [0, 5], "bots": [1, 7], "skill": [0, 3], "limit": [10, 50],
 }
-const ALL := ["sens", "fov", "vol", "music", "res", "full", "crt", "xh", "xo", "xs", "xc", "xl", "lc", "lo", "lw", "scene", "fish", "name", "map", "mode", "bots", "skill", "limit", "fill", "address", "service"]
+const ALL := ["sens", "fov", "vol", "music", "res", "full", "crt", "xh", "xo", "xs", "xc", "xl", "lc", "lo", "lw", "scene", "fish", "looks", "name", "map", "mode", "bots", "skill", "limit", "fill", "address", "service"]
 
 
 func read() -> void:

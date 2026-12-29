@@ -103,7 +103,7 @@ func poll() -> void:
 			return
 	if role == "client" and link.state == "open" and not _said:
 		_said = true
-		link.send("host", {"t": "join", "name": my_name(), "fi": game.my_fish})
+		link.send("host", {"t": "join", "name": my_name(), "fi": game.my_fish, "w": game.my_wear})
 		changed.emit()
 	if link.state == "closed":
 		note = link.problem if link.problem != "" else "The connection closed."
@@ -132,7 +132,7 @@ func tell_player(id: int, what: String, args: Array) -> void:
 
 
 func roster() -> Array:
-	return game.ents.map(func(e): return [e.id, e.fi, e.name, e.team, e.bot, e.rounds])
+	return game.ents.map(func(e): return [e.id, e.fi, e.name, e.team, e.bot, e.rounds, e.wear])
 
 
 func _start_msg(p: Dictionary) -> Dictionary:
@@ -144,6 +144,7 @@ func add_missing_players() -> void:
 		var p: Dictionary = players[id]
 		if p.e == null or not p.e in game.ents:
 			p.e = game.add_swimmer(p.fi, p.name, false, p.n)
+			p.e.wear = p.wear
 
 
 func match_started() -> void:
@@ -192,10 +193,11 @@ func _from_player(id: String, m: Dictionary) -> void:
 				who = base.left(14) + " %d" % i
 				i += 1
 			_ids += 1
-			p = {"id": id, "n": _ids, "fi": clampi(int(m.get("fi", 0)) if _num(m.get("fi", 0)) else 0, 0, 7), "name": who, "e": null, "x": []}
+			p = {"id": id, "n": _ids, "fi": clampi(int(m.get("fi", 0)) if _num(m.get("fi", 0)) else 0, 0, 7), "name": who, "wear": Wardrobe.clean(m.get("w")), "e": null, "x": []}
 			players[id] = p
 			if game.on and not game.over:
 				p.e = game.add_swimmer(p.fi, p.name, false, p.n)
+				p.e.wear = p.wear
 				if game.race():
 					var low := 7
 					for e in game.ents:
@@ -222,8 +224,10 @@ func _from_player(id: String, m: Dictionary) -> void:
 		"fish":
 			if p != null and _num(m.get("fi")):
 				p.fi = clampi(int(m.fi), 0, 7)
+				p.wear = Wardrobe.clean(m.get("w"))
 				if p.e != null:
 					p.e.next_fish = p.fi
+					p.e.next_wear = p.wear
 		"i":
 			if p != null and p.e != null and game.on:
 				_report(p.e, m)
@@ -414,6 +418,7 @@ func _apply_roster(r: Array) -> void:
 		e.name = str(a[2]).left(20)
 		e.team = 1 if a[3] else 0
 		e.rounds = clampi(int(a[5]), 0, 9)
+		e.wear = Wardrobe.clean(a[6]) if a.size() > 6 else {}
 		old.erase(e.id)
 		l.append(e)
 	game.ents = l
@@ -813,4 +818,4 @@ func swap() -> void:
 
 func pick_fish(fi: int) -> void:
 	if role == "client" and link.state == "open":
-		link.send("host", {"t": "fish", "fi": fi})
+		link.send("host", {"t": "fish", "fi": fi, "w": game.my_wear})
