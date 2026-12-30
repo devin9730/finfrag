@@ -22,7 +22,14 @@ signed, so Windows warns the first time: choose More info, then Run anyway.
 | 1 to 8, wheel, Q | Pick a weapon. Q goes back to the last one |
 | Tab | Scores |
 | Esc | Pause |
+| F | Flashlight, while something hunts in The Mall |
 | F11 | Full screen on and off |
+
+## The Mall
+
+After a minute and a half the lights fail for two minutes. Nobody can shoot, everybody gets a flashlight, and something
+comes looking for you. Then it is quiet again for a minute and a half. The lights flash during a hunt. How long it lasts
+and how fast it is: `scripts/hunter.gd`.
 
 ## The Aquarium
 
