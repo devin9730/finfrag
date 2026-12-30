@@ -49,6 +49,7 @@ var deep := {}
 
 var _world_mat := ShaderMaterial.new()
 var _arena := MeshInstance3D.new()
+var _halls: Array[MeshInstance3D] = [] # further parts of a very large arena
 var _sky := MeshInstance3D.new()
 var _pool := {} # drawn models, reused every frame. kind: [how many are in use, [node, material, settings], ...]
 var _kinds := {} # shaders made for one fish at a time, see _marked()
@@ -206,6 +207,15 @@ func screen(filter: bool, res: float) -> void:
 func arena_loaded() -> void:
 	var w := game.world
 	_arena.mesh = w.mesh
+	for q in _halls:
+		q.queue_free()
+	_halls = []
+	for q in w.walls:
+		var i := MeshInstance3D.new()
+		i.mesh = q
+		i.material_override = _world_mat
+		add_child(i)
+		_halls.append(i)
 	RenderingServer.global_shader_parameter_set("fin_fog", Vector3(w.fog.r, w.fog.g, w.fog.b))
 	RenderingServer.global_shader_parameter_set("fin_den", float(w.d.den))
 	RenderingServer.global_shader_parameter_set("fin_dark", 1.0 if w.dark else 0.0)
@@ -658,7 +668,15 @@ func _set_lights() -> void:
 func _draw_arena() -> void:
 	var w := game.world
 	_amb = (w.amb * 1.5 + Vector3.ONE * (0.06 if w.dark else 0.35)) * dim
-	model(w.deco, Transform3D.IDENTITY, _amb, {"wig": Vector4(0, 0, 0, 0.35)})
+	_arena.visible = w.in_sight(eye, 0)
+	if _arena.visible:
+		model(w.deco, Transform3D.IDENTITY, _amb, {"wig": Vector4(0, 0, 0, 0.35)})
+	for i in w.more.size():
+		var seen := w.in_sight(eye, i + 1)
+		if i < _halls.size():
+			_halls[i].visible = seen
+		if seen:
+			model(w.more[i], Transform3D.IDENTITY, _amb, {"wig": Vector4(0, 0, 0, 0.35)})
 	if w.lava != null:
 		model(w.lava, Transform3D.IDENTITY, Vector3.ONE, {"tint": Vector4(0.3, 0.02, 0, 0.13 + 0.13 * sin(now * 1.7) * sin(now * 0.63))})
 	if w.glass != null:
@@ -673,7 +691,7 @@ func _draw_arena() -> void:
 		return
 	var dim := 0.5 if w.dark else 1.0
 	for it in w.items:
-		if not it.on:
+		if not it.on or it.p.distance_squared_to(eye) > 8100:
 			continue
 		var k: String = it.k
 		var p: Vector3 = it.p + Vector3(0, 0.62 + sin(now * 2.2 + it.p.x) * 0.08, 0)

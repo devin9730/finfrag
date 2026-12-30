@@ -21,10 +21,10 @@ func _ready() -> void:
 	print("fish seen by all: ", [h, a, b].map(func(x): return x.ents.size()), " arena ", a.world.d.name)
 	still_bots()
 	print("hunter before its time: ", [h, a, b].map(func(x): return [x.hunter.awake, x.hunter.out]))
-	h.t = 149.9
+	h.t = 79.9
 	run(0.5)
 	print("loudspeaker: ", a.show.last.notice)
-	h.t = 179.9
+	h.t = 89.9
 	run(0.5)
 	print("it wakes: ", [h, a, b].map(func(x): return x.hunter.awake), " ", b.show.last.notice)
 	run(4.0)
@@ -42,6 +42,9 @@ func _ready() -> void:
 	run(1.0)
 	a.keys.fire = 0
 	print("guest is back ", not a.me.dead)
+	h.t = 119.9
+	run(0.5)
+	print("lights on again: ", [h, a, b].map(func(x): return [x.hunter.awake, x.hunter.out]), " ", a.show.last.notice)
 	h.end_match()
 	run(0.5)
 	print("vote: ", b.vote.o.size(), " maps")

@@ -23,11 +23,11 @@ static func think(m: Match, e: Swimmer, dt: float) -> void:
 		a.next = m.t + 0.25
 		_plan(m, e)
 
-	if m.hunter != null and m.hunter.out and not a.ran and m.hunter.p.distance_to(e.mid()) < 13:
+	if m.hunter != null and m.hunter.out and not a.ran and m.hunter.p.distance_to(e.mid()) < 20:
 		a.ran = true
 		a.path = []
 		a.next = 0.0
-	elif a.ran and (m.hunter == null or not m.hunter.out or m.hunter.p.distance_to(e.mid()) > 18):
+	elif a.ran and (m.hunter == null or not m.hunter.out or m.hunter.p.distance_to(e.mid()) > 27):
 		a.ran = false
 
 	var go := Vector2.ZERO
@@ -239,7 +239,7 @@ static func _plan(m: Match, e: Swimmer) -> void:
 		best = w.near(a.tgt.p)
 		goal = null
 	# nobody waits for the thing in the dark: of all the places within reach, swim to the one furthest from it
-	if m.hunter != null and m.hunter.out and m.hunter.p.distance_to(e.mid()) < 15:
+	if m.hunter != null and m.hunter.out and m.hunter.p.distance_to(e.mid()) < 22:
 		var fb := -1e9
 		goal = null
 		for i in 30:

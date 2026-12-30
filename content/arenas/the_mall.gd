@@ -1,9 +1,11 @@
-# The Mall: 140 metres of 1986. Two floors of shops along a hall with a fountain, a food court with a carousel at one
-# end and a department store at the other. Every shop can be entered, and every shop has a back door. Behind the shops
+# The Mall: 1986, 140 metres long and 280 wide. Three halls lie side by side, each with two floors of shops, a fountain
+# and something large at both ends: a food court and a department store, a skating rink and a warehouse, a jungle and
+# a cinema. One wide passage and two bare ones join each hall to the next. Every shop can be entered, and every shop has a back door. Behind the shops
 # run bare corridors on both floors, with a boiler room, stores and stairwells: that is where the thing in the dark
-# comes from when a match takes longer than three minutes (see hunter.gd).
+# comes from every minute and a half (see hunter.gd).
 # Along x: food court -70 to -42, shops -42 to 42, department store 42 to 70. Across, on both sides of the middle:
-# open hall 0 to 4.5, galleries to 9, shops to 26, corridors to 30 and store rooms to 38. The upper floor is at 6.
+# open hall 0 to 4.5, galleries to 9, shops to 26, corridors to 30 and store rooms to 38, and everything from 4.5 on is
+# moved out by another 7.5 (WIDE). The upper floor is at 6.
 class_name ArenaTheMall
 extends RefCounted
 
@@ -33,6 +35,26 @@ const SHOPS := [
 	[-1, 1, 4, "TIDE & SEEK", "toys", LIME, ["#60b0d0", 1], "#f0c040"], [-1, 1, 5, "SEQUIN SEA", "clothes", VIOLET, ["#d0b0e0", 18], "#9a5ac0"],
 	[-1, 1, 6, "SALE FISH", "shelves", RED, ["#c8c0b0", 18], "#e0d060"],
 ]
+const WIDE := 7.5 # how much further from the middle the shops are than the numbers here say
+const WINGS := [0.0, -93.0, 93.0] # three halls side by side
+# the shops of the other two halls, in the same order as the first: name and what is in it
+const OTHERS := [[
+	["SHELL SHOCK", "arcade"], ["BARNACLE BOOKS", "shelves"], ["LOBSTER ROLLERS", "shoes"], ["GUPPY LOVE", "toys"], ["SEA SHELLULAR", "phones"], ["HOOKED ON TAPE", "video"],
+	["CORAL CUTS", "salon"], ["PRAWN SHOP", "shelves"], ["OYSTER BLING", "jewels"], ["HADDOCK HATS", "clothes"], ["PIKE PLACE PETS", "pets"], ["MUSSEL BEACH", "gym"],
+	["MANTA MATTRESS", "beds"], ["BREAM MACHINE", "tech"], ["ANCHOVY ATTIRE", "clothes"], ["TROUT MASK", "music"], ["STINGRAY TANS", "beds"], ["CRABBY CARDS", "shelves"], ["FISH EYES", "jewels"],
+	["KELP YOURSELF", "candy"], ["EEL GOOD", "gym"], ["THE PLAICE", "shelves"], ["COD MOTHERS", "clothes"], ["MINNOW KIDS", "toys"], ["FLOUNDER & SONS", "shoes"], ["WHALE OF A SALE", "video"],
+], [
+	["POLYP PARTY", "candy"], ["SNAIL MAIL", "shelves"], ["SOLE SEARCHERS", "shoes"], ["SEAHORSE PLAY", "toys"], ["HERRING AIDS", "phones"], ["LAST CATCH", "video"],
+	["MAKO OVER", "salon"], ["FINTAGE", "clothes"], ["GILT EDGE", "jewels"], ["DORSAL DENIM", "clothes"], ["PLANKTON PETS", "pets"], ["GROUPER GEAR", "gym"],
+	["BLUB BATHS", "beds"], ["TENTACLE TECH", "tech"], ["CUTTLE COUTURE", "clothes"], ["SARDINE SOUND", "music"], ["LAMPREY LAMPS", "shelves"], ["ABALONE ALLEY", "shelves"], ["TIDE TIMES", "jewels"],
+	["PUFFER PASTRY", "candy"], ["THE TANK TOP", "gym"], ["NAUTILUS NOTES", "shelves"], ["URCHIN CHIC", "clothes"], ["JELLY JOYSTICKS", "arcade"], ["BUOY MEETS GILL", "shoes"], ["SEA LEVELS", "tech"],
+]]
+const LOOKS := {"arcade": ["#1b1440", 17, "#3a2a6e"], "shelves": ["#8a4a2a", 3, "#c89a5a"], "shoes": ["#c9b8d8", 18, "#7fa9d8"], "toys": ["#f0d060", 1, "#58b8c8"], "phones": ["#6a7a8a", 8, "#9fd08a"],
+	"video": ["#28336e", 17, "#e8c85a"], "salon": ["#f2d6dc", 12, "#f0a0b8"], "jewels": ["#6a2038", 8, "#d8c8b0"], "clothes": ["#e6d8e8", 18, "#b87ac0"], "pets": ["#7ab8a8", 12, "#5aa890"],
+	"gym": ["#3a4048", 5, "#d86a4a"], "beds": ["#3a4a8a", 8, "#8aa8e0"], "tech": ["#5a6068", 1, "#a8b0c0"], "music": ["#7a2a3a", 8, "#c8a060"], "candy": ["#ffc8e0", 1, "#ff9ac0"]}
+# where something can lie in a shop without a shelf in the way
+const FREE := {"arcade": [1.6, 9.0], "shelves": [0.0, 12.8], "shoes": [0.0, 7.0], "toys": [0.0, 7.0], "phones": [0.0, 7.0], "video": [0.2, 13.4], "salon": [2.0, 8.0], "jewels": [0.0, 9.0], "clothes": [0.0, 9.0],
+	"pets": [3.0, 8.0], "gym": [0.0, 9.0], "beds": [0.0, 8.0], "tech": [0.2, 9.6], "music": [0.0, 6.0], "candy": [0.0, 4.0]}
 const STALLS := [
 	[1, -65.8, "WOK LOBSTER", RED], [1, -54.0, "PIZZA PIKE", GOLD], [1, -45.2, "GILLS", TEAL],
 	[-1, -65.8, "TACO TETRA", LIME], [-1, -54.0, "COD & CHIPS", SKY], [-1, -45.2, "SUNDAES", PINK],
@@ -41,6 +63,37 @@ const TABLES := [[-62.0, 9.0], [-66.5, 6.0], [-61.0, 14.5], [-48.6, 7.6], [-52.6
 
 
 static func build_the_mall(k):
+	k.reach = 72.0
+	k.reach_z = 141.0
+	k.tall = 7.0
+	k.grain = 3.0
+	k.roof = 12.0
+	k.quick = true
+	k.zones = WINGS
+	k.in_sight = _in_sight
+	k.wide = WIDE
+	for w in 3:
+		k.oz = WINGS[w]
+		_wing(k, w)
+	k.oz = 0.0
+	k.menu = [[-16.5, 7.7, 13.6], -1.72]
+	k.deco = _things.bind(0)
+	k.more = [_things.bind(1), _things.bind(2)]
+	k.glass = func(m): for w in 3: _panes(m, w)
+
+
+# halls see each other only along the passages between them
+static func _in_sight(eye: Vector3, wing: int) -> bool:
+	var d := absf(eye.z - WINGS[wing])
+	return d < 58 or d < 140 and (absf(eye.x) < 17 or absf(absf(eye.x) - 67.5) < 5)
+
+
+# is there a way through to the wing next door on this side?
+static func _joined(w: int, s: float) -> bool:
+	return w == 0 or (s > 0) == (w == 1)
+
+
+static func _wing(k, wing: int) -> void:
 	var hall = J.mat("#e3d3c6", 18.0)
 	var conc = J.mat("#7d8078", 19.0)
 	var block = J.mat("#a9ad9c", 19.0)
@@ -52,14 +105,10 @@ static func build_the_mall(k):
 	var lamp = J.mat("#fff0d0", 6.0)
 	var bad = J.mat("#cfe0c0", 10.0)
 	var plum = J.mat("#7a3a6a", 8.0)
-	k.reach = 72.0
-	k.tall = 7.0
-	k.grain = 2.0
-
 	# ---- floors
 	k.b(-42, -1, -9, 42, 0, 9, hall)
-	k.b(-70, -1, -26, -42, 0, 26, tiles)
-	k.b(42, -1, -26, 70, 0, 26, J.mat("#d8c4d0", 13.0))
+	k.b(-70, -1, -26, -42, 0, 26, [tiles, J.mat("#d8a868", 3.0), J.mat("#8a9a78", 15.0)][wing])
+	k.b(42, -1, -26, 70, 0, 26, [J.mat("#d8c4d0", 13.0), J.mat("#9a9a98", 19.0), J.mat("#5a1a38", 17.0)][wing])
 	k.b(-6, -1, 9, 6, 0, 26, hall)
 	k.b(-6, -1, -26, 6, 0, -9, hall)
 	k.b(-46, 5.4, -17, -42, UP, 17, hall) # over the way into the food court
@@ -84,7 +133,25 @@ static func build_the_mall(k):
 		var wx := func(from, to, a, a2, y, y2, m, holes = []): k.wall(true, from, to, minf(a * s, a2 * s), maxf(a * s, a2 * s), y, y2, m, holes)
 		# floors of the corridors, galleries and balconies
 		b.call(-70, -1, 26, 70, 0, 39, conc)
-		b.call(-70, 3.2, 26, 70, UP, 30, conc)
+		var joined := _joined(wing, s)
+		if joined: # the way next door is as high as the hall
+			b.call(-70, 3.2, 26, -6, UP, 30, conc)
+			b.call(6, 3.2, 26, 70, UP, 30, conc)
+			b.call(-6, 4.6, 26, 6, UP, 30, conc)
+			b.call(-6.4, 0, 30.4, -6, 4.6, 39, cream)
+			b.call(6, 0, 30.4, 6.4, 4.6, 39, cream)
+			b.call(-6.4, 4.6, 30.4, 6.4, 5.0, 39, conc)
+			b.call(-6, -0.1, 25.6, 6, 0.02, 39, hall, 1)
+			b.call(-0.5, 4.52, 31.5, 0.5, 4.61, 38, lamp, 1)
+			b.call(-4.6, 0, 33.4, -3.4, 0.7, 37.0, J.mat("#b8685a", 21.0))
+			b.call(3.4, 0, 33.4, 4.6, 0.7, 37.0, J.mat("#b8685a", 21.0))
+			k.l([0.0, 4.2, 34.6 * s], [1.6, 1.4, 1.25], 13.0)
+			for x in [-67.5, 67.5]: # and two bare ones for the staff
+				b.call(x - 1.6, 0, 30.4, x - 1.1, 2.8, 39, block)
+				b.call(x + 1.1, 0, 30.4, x + 1.6, 2.8, 39, block)
+				b.call(x - 1.6, 2.8, 30.4, x + 1.6, 3.2, 39, conc)
+		else:
+			b.call(-70, 3.2, 26, 70, UP, 30, conc)
 		b.call(-70, 9.2, 26, 70, TOP, 30, conc)
 		b.call(-42, 5.4, 4.5, 42, UP, 9, hall)
 		b.call(-70, 5.4, 17, -42, UP, 26, hall)
@@ -99,21 +166,25 @@ static func build_the_mall(k):
 		var high := [[-54.0, 1.1, UP, 8.6]]
 		for i in 7:
 			var c := -36.0 + i * 12
-			low.append([0.0, 2.6, 0.0, 2.8] if i == 3 else [c + 3, 1.05, 0.0, 2.6])
+			low.append(([0.0, 5.8, 0.0, 4.6] if joined else [0.0, 2.6, 0.0, 2.8]) if i == 3 else [c + 3, 1.05, 0.0, 2.6])
 			high.append([c + 3, 1.05, UP, 8.6])
 		low.append_array([[54.0, 1.1, 0.0, 2.6], [66.0, 1.1, 0.0, 2.6]])
 		high.append([60.0, 1.1, UP, 8.6])
 		wx.call(-70, 70, 25.6, 26, 0, 5.4, block, low)
 		wx.call(-70, 70, 25.6, 26, 5.4, TOP, block, high)
 		# the outer wall of the corridors, with the store rooms behind it and a stairwell at one end
-		var out := [[-30.0, 1.1, 0.0, 2.6], [0.0, 1.1, 0.0, 2.6], [30.0, 1.1, 0.0, 2.6]]
+		var out := [[-30.0, 1.1, 0.0, 2.6], [0.0, 6.0, 0.0, 4.6] if joined else [0.0, 1.1, 0.0, 2.6], [30.0, 1.1, 0.0, 2.6]]
 		if s > 0:
 			out.append_array([[45.0, 0.9, 0.0, 2.6], [58.5, 1.2, UP, 8.8]])
 		else:
 			out = [[-58.5, 1.2, UP, 8.8], [-45.0, 0.9, 0.0, 2.6]] + out
+		if joined:
+			out = [[-67.5, 1.1, 0.0, 2.6]] + out + [[67.5, 1.1, 0.0, 2.6]]
 		wx.call(-70, 70, 30, 30.4, 0, 9.2, block, out)
 		b.call(-70, 9.2, 30, 70, TOP, 30.4, block)
 		for q in [[-12.0, 12.0, 38.0, 5.0], [24.0, 36.0, 37.0, 3.6], [-36.0, -24.0, 37.0, 3.6]]:
+			if joined and q[0] == -12.0:
+				continue
 			b.call(q[0] - 0.4, 0, 30.4, q[0], q[3], q[2], block)
 			b.call(q[1], 0, 30.4, q[1] + 0.4, q[3], q[2], block)
 			b.call(q[0] - 0.4, 0, q[2], q[1] + 0.4, q[3], q[2] + 0.4, block)
@@ -135,13 +206,13 @@ static func build_the_mall(k):
 			k.l([x, 2.7, 28.0 * s], [1.0, 1.15, 0.85], 8.5)
 			k.l([-x, 8.7, 28.0 * s], [1.0, 1.15, 0.85], 8.5)
 		k.l([s * 48, 5.0, 32.2 * s], [0.6, 0.35, 0.25], 9.0)
-		k.l([0.0, 2.4, 35.6 * s], [1.1, 0.35, 0.12], 10.0)
 		k.l([30.0, 2.8, 34.0 * s], [0.45, 0.5, 0.55], 7.5)
 		k.l([-30.0, 2.4, 34.0 * s], [0.25, 0.55, 0.7], 8.0)
-		# the boiler room: two boilers and pipes
-		b.call(-9.4, 0, 33.6, -5.0, 3.4, 37.4, J.mat("#7a4a3a", 2.0))
-		b.call(5.0, 0, 33.6, 9.4, 3.4, 37.4, J.mat("#7a4a3a", 2.0))
-		b.call(-5.0, 2.6, 35.6, 5.0, 3.0, 36.0, J.mat("#a05a3a", 2.0))
+		if not joined: # the boiler room: two boilers and pipes
+			k.l([0.0, 2.4, 35.6 * s], [1.1, 0.35, 0.12], 10.0)
+			b.call(-9.4, 0, 33.6, -5.0, 3.4, 37.4, J.mat("#7a4a3a", 2.0))
+			b.call(5.0, 0, 33.6, 9.4, 3.4, 37.4, J.mat("#7a4a3a", 2.0))
+			b.call(-5.0, 2.6, 35.6, 5.0, 3.0, 36.0, J.mat("#a05a3a", 2.0))
 		# guards' room
 		b.call(-34.4, 0, 35.6, -26.0, 0.95, 36.4, steel)
 		b.call(-34.4, 1.3, 36.6, -26.0, 3.0, 37.0, J.mat("#202428", 23.0))
@@ -192,37 +263,47 @@ static func build_the_mall(k):
 			b.call(51.2 + i * 0.9, 0, 0.4, 52.1 + i * 0.9, 0.5 * (i + 1), 3.0, steel)
 		k.pad([-64.2, 0.0, 13.2 * s], [-64.4, UP, 21.4 * s])
 
-		# food stalls: a counter, and a board with the food behind it
-		for q in STALLS:
-			if q[0] != s:
-				continue
-			var half := 2.6 if q[1] > -46 else 3.7
-			b.call(q[1] - half, 0, 19.4, q[1] + half, 1.1, 20.2, J.mat("#d86a5a", 12.0))
-			b.call(q[1] - half, 0, 23.6, q[1] + half, 3.6, 23.9, J.mat("#e8e0d0", 12.0))
-			b.call(q[1] - half, 3.6, 19.2, q[1] + half, 5.4, 19.5, cream)
-			k.l([q[1], 4.4, 21.6 * s], [1.2, 0.95, 0.65], 8.0)
-			k.l([q[1], 4.2, 17.6 * s], [q[3][0] * 0.9, q[3][1] * 0.9, q[3][2] * 0.9], 7.0)
-		for q in TABLES:
-			k.drum(q[0], q[1] * s, 0.75, 0, 0.78)
-		k.l([-56.0, 9.6, 8.0 * s], [2.2, 1.75, 1.9], 18.0)
-		k.l([-56.0, 9.6, 21.5 * s], [1.6, 1.4, 1.3], 13.0)
-		k.l([-66.0, 4.0, 9.0 * s], [0.9, 0.6, 0.9], 10.0)
+		if wing == 0:
+			# food stalls: a counter, and a board with the food behind it
+			for q in STALLS:
+				if q[0] != s:
+					continue
+				var half := 2.6 if q[1] > -46 else 3.7
+				b.call(q[1] - half, 0, 19.4, q[1] + half, 1.1, 20.2, J.mat("#d86a5a", 12.0))
+				b.call(q[1] - half, 0, 23.6, q[1] + half, 3.6, 23.9, J.mat("#e8e0d0", 12.0))
+				b.call(q[1] - half, 3.6, 19.2, q[1] + half, 5.4, 19.5, cream)
+				k.l([q[1], 4.4, 21.6 * s], [1.2, 0.95, 0.65], 8.0)
+				k.l([q[1], 4.2, 17.6 * s], [q[3][0] * 0.9, q[3][1] * 0.9, q[3][2] * 0.9], 7.0)
+			for q in TABLES:
+				k.drum(q[0], q[1] * s, 0.75, 0, 0.78)
+			k.l([-56.0, 9.6, 8.0 * s], [2.2, 1.75, 1.9], 18.0)
+			k.l([-56.0, 9.6, 21.5 * s], [1.6, 1.4, 1.3], 13.0)
+			k.l([-66.0, 4.0, 9.0 * s], [0.9, 0.6, 0.9], 10.0)
 
-		# the department store: racks, counters and beds of scent downstairs, more upstairs
-		var clothes = J.mat("#c0a0b0", 24.0)
-		for q in [[46.0, 9.0, 50.0, 1.1, 10.0, plum], [46.0, 12.0, 50.0, 1.1, 13.0, plum], [56.0, 10.5, 60.6, 1.5, 11.3, clothes], [56.0, 14.0, 60.6, 1.5, 14.8, clothes], [56.0, 17.5, 60.6, 1.5, 18.3, clothes],
-				[45.0, 17.0, 50.6, 1.9, 17.9, J.mat("#c8a070", 22.0)], [45.0, 21.0, 50.6, 1.9, 21.9, J.mat("#c8a070", 22.0)], [65.0, 9.0, 67.4, 1.1, 14.0, plum]]:
-			b.call(q[0], 0, q[1], q[2], q[3], q[4], q[5])
-		for q in [[45.0, 11.0, 49.4, 1.5, 11.8, clothes], [45.0, 15.0, 49.4, 1.5, 15.8, clothes], [54.0, 10.0, 58.0, 0.6, 12.4, J.mat("#c8b0d8", 8.0)], [54.0, 15.0, 58.0, 0.6, 17.4, J.mat("#a8c8d8", 8.0)],
-				[54.0, 20.0, 58.0, 0.6, 22.4, J.mat("#d8a8a8", 8.0)], [68.6, 9.0, 69.6, 3.2, 20.0, J.mat("#30343c", 23.0)], [64.4, 10.0, 65.6, 0.6, 18.0, J.mat("#7a5a8a", 8.0)]]:
-			b.call(q[0], UP, q[1], q[2], UP + q[3], q[4], q[5])
-		for q in [[47.6, 15.0], [59.0, 21.4], [66.0, 20.4]]:
-			b.call(q[0] - 0.45, 0, q[1] - 0.45, q[0] + 0.45, 5.4, q[1] + 0.45, brass)
+		if wing == 0:
+			# the department store: racks, counters and beds of scent downstairs, more upstairs
+			var clothes = J.mat("#c0a0b0", 24.0)
+			for q in [[46.0, 9.0, 50.0, 1.1, 10.0, plum], [46.0, 12.0, 50.0, 1.1, 13.0, plum], [56.0, 10.5, 60.6, 1.5, 11.3, clothes], [56.0, 14.0, 60.6, 1.5, 14.8, clothes], [56.0, 17.5, 60.6, 1.5, 18.3, clothes],
+					[45.0, 17.0, 50.6, 1.9, 17.9, J.mat("#c8a070", 22.0)], [45.0, 21.0, 50.6, 1.9, 21.9, J.mat("#c8a070", 22.0)], [65.0, 9.0, 67.4, 1.1, 14.0, plum]]:
+				b.call(q[0], 0, q[1], q[2], q[3], q[4], q[5])
+			for q in [[45.0, 11.0, 49.4, 1.5, 11.8, clothes], [45.0, 15.0, 49.4, 1.5, 15.8, clothes], [54.0, 10.0, 58.0, 0.6, 12.4, J.mat("#c8b0d8", 8.0)], [54.0, 15.0, 58.0, 0.6, 17.4, J.mat("#a8c8d8", 8.0)],
+					[54.0, 20.0, 58.0, 0.6, 22.4, J.mat("#d8a8a8", 8.0)], [68.6, 9.0, 69.6, 3.2, 20.0, J.mat("#30343c", 23.0)], [64.4, 10.0, 65.6, 0.6, 18.0, J.mat("#7a5a8a", 8.0)]]:
+				b.call(q[0], UP, q[1], q[2], UP + q[3], q[4], q[5])
+			for q in [[47.6, 15.0], [59.0, 21.4], [66.0, 20.4]]:
+				b.call(q[0] - 0.45, 0, q[1] - 0.45, q[0] + 0.45, 5.4, q[1] + 0.45, brass)
 		for x in [48.0, 64.0]:
 			for z in [12.0, 21.0]:
-				k.l([x, 4.6, z * s], [1.6, 1.35, 1.25], 13.0)
-				k.l([x, 10.4, z * s], [1.5, 1.3, 1.6], 13.0)
+				var on: float = [1.2, 1.25, 0.3][wing]
+				k.l([x, 4.6, z * s], [1.6 * on, 1.35 * on, 1.25 * on], 16.0)
+				k.l([x, 10.4, z * s], [1.5 * on, 1.3 * on, 1.6 * on], 16.0)
 		k.l([57.0, 10.6, 3.0 * s], [1.1, 0.9, 0.7], 12.0)
+
+		if wing == 1:
+			_warehouse(k, s)
+			_rink(k, s)
+		elif wing == 2:
+			_cinema(k, s)
+			_jungle(k, s)
 
 		# passages from the hall to the corridors, with telephones and machines
 		b.call(-6, 4.6, 9.4, 6, 5.4, 25.6, ceil_)
@@ -233,9 +314,10 @@ static func build_the_mall(k):
 		k.l([0.0, 4.2, 12.6 * s], [1.0, 0.85, 0.7], 8.5)
 		k.l([0.0, 4.2, 20.6 * s], [0.8, 0.8, 0.7], 8.0)
 		for x in [-36.0, -22.0, -8.0, 8.0, 22.0, 36.0]: # daylight tubes over the hall
-			k.l([x, 10.8, 5.6 * s], [1.3, 1.15, 1.35], 14.0)
+			k.l([x, 10.8, 5.6 * s], [1.75, 1.55, 1.8], 18.0)
+			k.l([x, 10.6, 2.0 * s], [1.3, 1.15, 1.45], 18.0)
 
-	for h in SHOPS:
+	for h in shops(wing):
 		_shop(k, h)
 
 	# the fountain in the middle: a rim to stand on and steps up to the statue
@@ -245,6 +327,22 @@ static func build_the_mall(k):
 	# a stand with sunglasses, one with cookies
 	for x in [-30.0, 30.0]:
 		k.b(x - 1.6, 0, -1.3, x + 1.6, 1.1, 1.3, J.mat("#c85a9a" if x < 0 else "#4ab0c0", 12.0))
+	if wing == 0:
+		_ride(k)
+	k.l([0.0, 3.4, 3.6], [0.4, 0.9, 1.0], 10.0)
+	k.l([0.0, 3.4, -3.6], [1.0, 0.45, 0.8], 10.0)
+	for x in [-30.0, -18.0, 18.0, 30.0]:
+		k.l([x, 4.8, 0.0], [1.6, 1.35, 1.35], 12.0)
+	k.l([46.0, 4.4, 0.0], [1.6, 1.3, 1.0], 12.0)
+
+	_goods(k, wing)
+	for q in [[30.0, 0.0, 33.0], [-30.0, 0.0, -33.0], [-67.5, 0.0, 28.0], [67.5, 0.0, -28.0], [67.5, UP, 28.0], [-67.5, UP, -28.0], [-20.0, 0.0, -28.0], [20.0, UP, 28.0], [-24.0, UP, 28.0], [24.0, 0.0, -28.0]]:
+		k.lairs.append([q[0], q[1], k.at_z(q[2])])
+	for a in [0.4, 2.0, 3.5, 5.1]:
+		k.vent([cos(a) * 1.8, 1.0, sin(a) * 1.8], 5.0, 16, 0.3, 0.12, [0.6, 0.9, 1.0])
+
+
+static func _ride(k) -> void:
 	# the carousel
 	k.drum(-58.0, 0.0, 5.0, 0, 0.4)
 	k.drum(-58.0, 0.0, 1.0, 0.4, 4.4)
@@ -253,22 +351,80 @@ static func build_the_mall(k):
 		k.body(-58 + cos(a) * 3.4 - 0.35, 0.4, sin(a) * 3.4 - 0.35, -58 + cos(a) * 3.4 + 0.35, 1.9, sin(a) * 3.4 + 0.35)
 	k.l([-58.0, 3.6, 3.0], [1.3, 1.0, 0.6], 8.0)
 	k.l([-58.0, 3.6, -3.0], [1.3, 1.0, 0.6], 8.0)
-	k.l([0.0, 3.4, 3.6], [0.4, 0.9, 1.0], 10.0)
-	k.l([0.0, 3.4, -3.6], [1.0, 0.45, 0.8], 10.0)
-	for x in [-30.0, -18.0, 18.0, 30.0]:
-		k.l([x, 4.8, 0.0], [1.6, 1.35, 1.35], 12.0)
-	k.l([46.0, 4.4, 0.0], [1.6, 1.3, 1.0], 12.0)
 
-	_goods(k)
-	k.lairs = [[0.0, 0.0, 32.4], [0.0, 0.0, -32.4], [30.0, 0.0, 33.0], [-30.0, 0.0, -33.0], [-67.5, 0.0, 28.0], [67.5, 0.0, -28.0], [67.5, UP, 28.0], [-67.5, UP, -28.0]]
-	for a in [0.4, 2.0, 3.5, 5.1]:
-		k.vent([cos(a) * 1.8, 1.0, sin(a) * 1.8], 5.0, 16, 0.3, 0.12, [0.6, 0.9, 1.0])
-	k.menu = [[-16.5, 7.7, 6.9], -1.72]
-	k.deco = _things
-	k.glass = _panes
+
+# rows of shelves up to the ceiling on both floors: a maze
+static func _warehouse(k, s: float) -> void:
+	var goods = J.mat("#d89038", 22.0)
+	var box = J.mat("#a87a4a", 3.0)
+	for i in 5:
+		var x := 45.6 + i * 5.2
+		for q in [[8.6, 12.4], [15.0, 19.4], [21.8, 24.4]] if i % 2 else [[7.9, 10.6], [12.6, 16.8], [19.2, 23.6]]:
+			k.b(x, 0, q[0] * s, x + 1.2, 4.2, q[1] * s, goods)
+			if i < 4 or q[0] > 8:
+				k.b(x, UP, q[0] * s, x + 1.2, UP + 3.6, q[1] * s, goods)
+	for q in [[48.2, 11.4], [53.4, 20.6], [58.6, 13.8], [63.8, 22.6]]:
+		k.b(q[0], 0, q[1] * s, q[0] + 1.5, 1.3, (q[1] + 1.5) * s, box)
+		k.b(q[0], UP, q[1] * s, q[0] + 1.5, UP + 1.3, (q[1] + 1.5) * s, box)
+
+
+# a floor to skate on, with a low wall round it and benches
+static func _rink(k, s: float) -> void:
+	var wall = J.mat("#e04a8a", 12.0)
+	k.b(-64.4, 0, 8.6 * s, -47.6, 0.9, 8.9 * s, wall)
+	k.b(-64.4, 0, 1.6 * s, -64.1, 0.9, 8.6 * s, wall)
+	k.b(-47.9, 0, 1.6 * s, -47.6, 0.9, 8.6 * s, wall)
+	for x in [-68.0, -62.6, -49.6]:
+		k.b(x, 0, 21.0 * s, x + 2.6, 0.5, 21.8 * s, J.mat("#38b0b8", 8.0))
+	k.b(-58.0, 0, 19.4 * s, -53.0, 1.1, 20.2 * s, J.mat("#5a3a9a", 12.0)) # skates to hire
+	k.b(-59.0, 0, 23.4 * s, -51.0, 2.8, 24.0 * s, J.mat("#d8b0e8", 22.0))
+	for q in [[-60.0, 6.0, PINK], [-52.0, 6.0, TEAL], [-56.0, 1.6, VIOLET]]:
+		k.l([q[0], 5.4, q[1] * s], [q[2][0] * 1.5, q[2][1] * 1.5, q[2][2] * 1.5], 13.0)
+	k.l([-55.0, 4.4, 21.0 * s], [1.2, 0.8, 1.2], 9.0)
+	k.l([-58.0, 9.6, 20.0 * s], [1.0, 0.8, 1.2], 13.0)
+
+
+# two dark rooms on each floor, with rows of seats before a screen
+static func _cinema(k, s: float) -> void:
+	var red = J.mat("#7a1a2a", 8.0)
+	var dark = J.mat("#3a2438", 19.0)
+	for y in [0.0, UP]:
+		var top: float = TOP if y > 0 else 5.4
+		k.wall(true, 42.4, 70, minf(9 * s, 9.3 * s), maxf(9 * s, 9.3 * s), y, top, dark, [[46.5, 1.4, y, y + 2.8], [66.0, 1.2, y, y + 2.8]])
+		for i in 5:
+			k.b(50.4 + i * 3.0, y, 12.4 * s, 51.2 + i * 3.0, y + 0.7, 17.0 * s, red)
+			k.b(50.4 + i * 3.0, y, 18.8 * s, 51.2 + i * 3.0, y + 0.7, 22.6 * s, red)
+		k.l([67.4, y + 2.8, 17.0 * s], [0.45, 0.65, 1.1], 12.0)
+		k.l([47.0, y + 3.6, 8.0 * s], [1.2, 0.7, 0.35], 7.0)
+	k.b(50.4, 0, 6.4 * s, 56.0, 1.1, 7.2 * s, J.mat("#d8a038", 12.0)) # popcorn
+
+
+# hedges higher than a fish, with ways through
+static func _jungle(k, s: float) -> void:
+	var hedge = J.mat("#2f7a3a", 8.0)
+	var pot = J.mat("#b8685a", 21.0)
+	for q in [[-64.6, 1.5, -64.0, 8.0], [-62.0, 6.4, -56.6, 7.0], [-61.4, 1.6, -60.8, 4.8], [-59.0, 9.2, -52.0, 9.8], [-54.4, 5.0, -53.8, 9.2], [-51.2, 1.6, -50.6, 7.4], [-50.6, 6.8, -48.0, 7.4], [-57.8, 1.5, -57.2, 4.7],
+			[-64.0, 9.6, -61.8, 10.2], [-68.6, 19.0, -62.0, 19.6], [-59.6, 20.0, -59.0, 24.8], [-56.0, 18.6, -50.0, 19.2], [-55.0, 21.6, -49.8, 22.2], [-46.6, 18.0, -46.0, 23.4]]:
+		k.b(q[0], 0, q[1] * s, q[2], 2.3, q[3] * s, hedge)
+		k.b(q[0] - 0.12, 0, (q[1] - 0.12) * s, q[2] + 0.12, 0.35, (q[3] + 0.12) * s, pot)
+	for q in [[-60.0, 5.6], [-52.0, 5.6], [-56.0, 1.0]]:
+		k.l([q[0], 5.2, q[1] * s], [0.75, 1.35, 0.7], 13.0)
+	k.l([-56.0, 4.4, 21.0 * s], [0.8, 1.1, 0.6], 11.0)
+	k.l([-58.0, 9.6, 20.0 * s], [0.9, 1.1, 0.8], 13.0)
 
 
 # ---------- the shops ----------
+
+static func shops(wing: int) -> Array:
+	if wing == 0:
+		return SHOPS
+	var all := []
+	for i in SHOPS.size():
+		var q: Array = OTHERS[wing - 1][i]
+		var l: Array = LOOKS[q[1]]
+		all.append([SHOPS[i][0], SHOPS[i][1], SHOPS[i][2], q[0], q[1], [PINK, TEAL, GOLD, VIOLET, LIME, SKY, RED][(i * 3 + wing) % 7], [l[0], l[1]], l[2]])
+	return all
+
 
 # front, ceiling, floor and what stands in it. u goes along the hall and w into the shop
 static func _shop(k, h: Array) -> void:
@@ -392,22 +548,34 @@ static func q_mid(a: float, b: float) -> float:
 
 
 # weapons, tins and places to come in
-static func _goods(k) -> void:
-	k.i("frenzy", [0.0, 0.5, 3.2])
-	# [what, place in the row, floor, side, u, w]
-	for q in [["w4", 0, 0, 1, 1.6, 9.0], ["w3", 1, 0, 1, 0.0, 12.8], ["w2", 2, 0, 1, 0.0, 7.0], ["w5", 4, 0, 1, 0.0, 7.0], ["s50", 5, 0, 1, 0.2, 9.8], ["w6", 6, 0, 1, 3.0, 13.4],
-			["h50", 0, 0, -1, 2.0, 8.0], ["w4", 1, 0, -1, 0.0, 12.8], ["s100", 2, 0, -1, 0.0, 9.0], ["w3", 4, 0, -1, 0.0, 9.0], ["w7", 5, 0, -1, 3.0, 8.0], ["w5", 6, 0, -1, 0.0, 9.0],
-			["w5", 0, 1, 1, 0.0, 8.0], ["w7", 1, 1, 1, 0.2, 9.6], ["h50", 2, 1, 1, 0.0, 9.0], ["w6", 3, 1, 1, 0.0, 6.0], ["s50", 4, 1, 1, 0.0, 9.0], ["w2", 5, 1, 1, 0.0, 12.8], ["h100", 6, 1, 1, 0.0, 8.6],
-			["h50", 0, 1, -1, 0.0, 4.0], ["w4", 1, 1, -1, 0.0, 8.0], ["w3", 2, 1, -1, 0.0, 9.0], ["s50", 3, 1, -1, 0.2, 9.6], ["w2", 4, 1, -1, 0.0, 6.0], ["w6", 5, 1, -1, 0.0, 9.0], ["w5", 6, 1, -1, 0.0, 12.8]]:
-		k.i(q[0], [-36.0 + q[1] * 12 + q[4], q[2] * UP, q[3] * (9 + q[5])])
-		# ammunition for it near the back door
-		var n: String = q[0]
-		k.i("a" + n[1] if n[0] == "w" else "s5", [-36.0 + q[1] * 12 + 3.0, q[2] * UP, q[3] * 24.2])
+static func _goods(k, wing: int) -> void:
+	k.i(["frenzy", "s100", "h100"][wing], [0.0, 0.5, 3.2])
+	var n := wing * 4
+	for h in shops(wing):
+		var what: String = ["w4", "w3", "h50", "w5", "w2", "s50", "w7", "w6", "w4", "s50", "w5", "h50", "w3", "s100"][n % 14]
+		var at: Array = FREE[h[4]]
+		n += 1
+		k.i(what, [-36.0 + h[2] * 12 + at[0], h[1] * UP, h[0] * (9 + at[1])])
+		if what[0] == "w": # ammunition for it near the back door
+			k.i("a" + what[1], [-36.0 + h[2] * 12 + 3.0, h[1] * UP, h[0] * 24.2])
+	if wing != 0:
+		for s in [1.0, -1.0]:
+			k.i("w4" if wing == 1 else "w7", [-56.2, 0.0, 8.0 * s])
+			k.i("w5", [49.4, UP, 17.9 * s])
+			k.i("h50", [57.6, 0.0, 17.9 * s])
+			k.i("s50", [s * 59.2, UP, 32.2 * s])
+			k.i("w6", [-28.0, 0.0, 33.0 * s])
+			for i in 3:
+				k.i("h25", [21.9, UP, (0.8 + i * 1.2) * s])
+				k.i("s5", [-34.6, UP, (0.8 + i * 1.2) * s])
+			for q in [[-36.0, 0.0, 11.2], [12.0, 0.0, 11.2], [-24.0, UP, 11.2], [24.0, UP, 11.2], [44.0, UP, 8.0], [-44.0, UP, 8.0], [30.0, 0.0, 28.0], [-12.0, UP, 28.0], [-68.0, UP, 21.0]]:
+				k.s(q[0], q[1], q[2] * s)
+		return
 	for s in [1.0, -1.0]:
 		k.i("w4", [-64.0, UP, 21.5 * s])
 		k.i("w7", [-60.0, 0.0, 21.6 * s])
 		k.i("s50", [s * 59.2, UP, 32.2 * s])
-		k.i("h50", [10.4, 0.0, 32.0 * s])
+		k.i("h50", [2.0, 0.0, 35.0 * s])
 		k.i("s100" if s > 0 else "h100", [33.0, 0.0, 34.6 * s])
 		k.i("w6", [-28.0, 0.0, 33.0 * s])
 		k.i("w5", [53.0, 0.0, 12.5 * s])
@@ -433,8 +601,10 @@ static func _goods(k) -> void:
 
 # ---------- what cannot be swum through but seen through ----------
 
-static func _panes(m: MB) -> void:
-	for h in SHOPS:
+static func _panes(m: MB, wing := 0) -> void:
+	m.oz = WINGS[wing]
+	m.wide = WIDE
+	for h in shops(wing):
 		if h[4] in ["arcade", "candy", "gym", "music"]:
 			continue
 		var c: float = -36.0 + h[2] * 12
@@ -445,6 +615,7 @@ static func _panes(m: MB) -> void:
 	for i in 7:
 		var x := -41.6 + i * 12
 		m.fin([[x, TOP + 0.1, -4.5], [x, TOP + 0.1, 4.5], [x + 11.6, TOP + 0.1, 4.5], [x + 11.6, TOP + 0.1, -4.5]], J.hex("#5a70b8"))
+	m.wide = 0.0
 	for i in 16: # the water in the fountain
 		var a := i * TAU / 16
 		var b := (i + 1) * TAU / 16
@@ -453,10 +624,13 @@ static func _panes(m: MB) -> void:
 
 # ---------- things ----------
 
-static func _things(m: MB) -> void:
-	for h in SHOPS:
+static func _things(m: MB, wing := 0) -> void:
+	var far := func(z: float) -> float: return signf(z) * ArenaKit.apart(absf(z), WIDE)
+	m.oz = WINGS[wing]
+	m.wide = WIDE
+	for h in shops(wing):
 		_front(m, h)
-	for q in STALLS:
+	for q in STALLS if wing == 0 else []:
 		var s: float = q[0]
 		Neon.sign(m, q[2], [q[1], 4.5, s * 19.05], [-s, 0, 0], 0.95, q[3], 5.0 if q[1] > -46 else 7.0)
 		for i in 5: # striped awning and the menu
@@ -466,12 +640,14 @@ static func _things(m: MB) -> void:
 			m.box([a + 0.1, 1.9, s * 23.55 - 0.02], [a + half * 0.4 - 0.1, 3.1, s * 23.55 + 0.02], [[1.0, 0.85, 0.5], [1.0, 0.7, 0.6], [0.8, 0.95, 0.7]][i % 3], 0.75)
 			m.ball([a + 0.4, 1.2, s * 19.8], [0.2, 0.12, 0.2], [[0.9, 0.5, 0.2], [0.8, 0.25, 0.2], [0.95, 0.85, 0.4]][i % 3], 5, 8)
 	for s in [1.0, -1.0]:
-		for q in TABLES:
-			_table(m, q[0], q[1] * s)
-		_corridor(m, s)
+		_corridor(m, s, _joined(wing, s))
+		m.wide = 0.0
+		for q in TABLES if wing == 0 else []:
+			_table(m, q[0], far.call(q[1] * s))
 		for q in [-1.0, 1.0]:
-			_palm(m, [q * 27.0, 0.7, 3.6 * s], 4.4)
-			_palm(m, [q * 7.0, 0.7, 6.4 * s], 3.6)
+			_palm(m, [q * 27.0, 0.7, 3.7 * s], 5.4)
+			_palm(m, [q * 27.0, 0.7, 7.4 * s], 4.6)
+			_palm(m, [q * 7.0, 0.7, far.call(6.4 * s)], 3.6)
 			# sides of the escalators with their moving rails
 			for z in [0.55, 3.25]:
 				var a := [q * 9.0, 0.95, z * s]
@@ -482,7 +658,13 @@ static func _things(m: MB) -> void:
 		for z in [0.35, 3.05]:
 			m.cone([51.2, 0.95, z * s], [62.0, 6.95, z * s], 0.07, 0.07, J.INK, 6)
 			m.cone([51.2, 0.5, z * s], [62.0, 6.5, z * s], 0.03, 0.03, VIOLET, 5, 1.0)
+		m.wide = WIDE
 		_palm(m, [0.0, 0.7, 13.4 * s], 3.2)
+		if _joined(wing, s):
+			for q in [-4.0, 4.0]:
+				_palm(m, [q, 0.7, 34.4 * s], 3.0)
+				_palm(m, [q, 0.7, 36.6 * s], 2.6)
+			Neon.sign(m, "MORE SHOPS", [0.0, 5.0, 25.5 * s], [-s, 0, 0], 0.4, [PINK, TEAL][wing % 2])
 		# telephones and machines in the passages
 		for i in 4:
 			var z: float = (12.5 + i * 0.9) * s
@@ -494,14 +676,23 @@ static func _things(m: MB) -> void:
 			m.box([4.84, 0.2, z - 0.66], [4.9, 1.85, z + 0.66], [[0.9, 0.2, 0.2], [0.2, 0.4, 0.9], [0.95, 0.7, 0.2]][i], 0.4)
 			m.box([4.8, 1.0, z - 0.5], [4.85, 1.6, z + 0.25], [1.0, 0.95, 0.85], 0.8)
 		Neon.sign(m, "REST ROOMS", [0.0, 5.0, 8.9 * s], [-s, 0, 0], 0.4, TEAL)
-		Neon.sign(m, "EXIT", [0.0, 3.5, 25.5 * s], [-s, 0, 0], 0.5, RED)
-	Neon.sign(m, "BARRACUDA & SONS", [41.8, 7.7, 0.0], [0, 0, 1], 1.0, GOLD, 8.8)
-	Neon.sign(m, "FOOD COURT", [-41.9, 5.75, 0.0], [0, 0, -1], 0.42, PINK)
-	Neon.sign(m, "EAT", [-69.8, 9.2, 0.0], [0, 0, -1], 2.0, TEAL)
-	_fountain(m)
-	_carousel(m)
+		if not _joined(wing, s):
+			Neon.sign(m, "EXIT", [0.0, 3.5, 25.5 * s], [-s, 0, 0], 0.5, RED)
+	m.wide = 0.0
+	Neon.sign(m, ["BARRACUDA & SONS", "MARLIN HARDWARE", "REEF CINEMA"][wing], [41.8, 7.7, 0.0], [0, 0, 1], 1.6, [GOLD, LIME, RED][wing], 18.0)
+	Neon.sign(m, ["FOOD COURT", "ROLLER REEF", "THE JUNGLE"][wing], [-41.9, 5.75, 0.0], [0, 0, -1], 0.42, [PINK, VIOLET, LIME][wing])
+	_fountain(m, wing)
 	_stands(m)
-	_store(m)
+	if wing == 0:
+		Neon.sign(m, "EAT", [-69.8, 9.2, 0.0], [0, 0, -1], 2.0, TEAL)
+		_carousel(m)
+		m.wide = WIDE
+		_store(m)
+		m.wide = 0.0
+	elif wing == 1:
+		_disco(m)
+	else:
+		_pictures(m)
 	# shapes that hang over the hall, because it is 1986
 	for i in 9:
 		var x := -38.0 + i * 9.5
@@ -724,7 +915,7 @@ static func _palm(m: MB, at: Array, h: float) -> void:
 
 
 # pipes, doors nobody opens, a mop, and dolls that were put away
-static func _corridor(m: MB, s: float) -> void:
+static func _corridor(m: MB, s: float, joined: bool) -> void:
 	for y in [2.95, 8.95]:
 		for z in [26.3, 26.65]:
 			m.cone([-69.8, y, z * s], [69.8, y, z * s], 0.09, 0.09, J.hex("#8a4a34") if z < 26.5 else J.hex("#6a7a80"), 6)
@@ -743,7 +934,7 @@ static func _corridor(m: MB, s: float) -> void:
 			continue
 		_doll(m, [x, 0.0, z * s], J.hex("#8a8884") if i != 7 else J.hex("#a02a2a"), s, [0.62, 0.6, 0.58])
 	# valves on the boilers and a fire behind bars
-	for x in [-7.2, 7.2]:
+	for x in [] if joined else [-7.2, 7.2]:
 		J.torus(m, [x, 1.9, 33.5 * s], 0.34, 0.05, RED, [0.0, 0.0, 1.0])
 		for i in 5:
 			m.box([x - 0.7 + i * 0.3, 0.35, 33.56 * s - 0.02], [x - 0.54 + i * 0.3, 0.95, 33.56 * s + 0.02], [1.0, 0.42, 0.08], 1.0)
@@ -753,7 +944,7 @@ static func _corridor(m: MB, s: float) -> void:
 	Neon.sign(m, "IT IS STILL OPEN", [40.0, 8.0, 29.95 * s], [-s, 0, 0], 0.4, [0.35, 0.05, 0.05])
 
 
-static func _fountain(m: MB) -> void:
+static func _fountain(m: MB, wing: int) -> void:
 	var stone := J.hex("#e8d8d0")
 	J.torus(m, [0, 0.5, 0], 4.25, 0.16, stone, [0.0, 1.0, 0.0])
 	m.cone([0, 0, 0], [0, 0.5, 0], 4.4, 4.4, stone, 28)
@@ -761,17 +952,33 @@ static func _fountain(m: MB) -> void:
 	m.cone([0, 1.0, 0], [0, 2.6, 0], 1.35, 1.1, stone, 20)
 	J.torus(m, [0, 0.98, 0], 2.3, 0.07, TEAL + [1.0], [0.0, 1.0, 0.0])
 	J.torus(m, [0, 2.6, 0], 1.12, 0.07, PINK + [1.0], [0.0, 1.0, 0.0])
+	for i in 3:
+		J.torus(m, [0, 5.0, 0], 2.7 + i * 0.35, 0.05, [PINK, TEAL, GOLD][i] + [1.0], [[0.4, 1.0, 0.1], [-0.3, 1.0, 0.4], [0.0, 1.0, -0.5]][i])
+	if wing == 1: # a cassette as large as a van
+		m.box([-2.3, 3.4, -0.35], [2.3, 6.4, 0.35], J.hex("#2a2440"))
+		for z in [-0.4, 0.4]:
+			m.box([-2.0, 4.5, z - 0.02], [2.0, 6.15, z + 0.02], J.hex("#f4e6c8"))
+			for i in 3:
+				m.box([-2.0, 4.62 + i * 0.16, z * 1.03 - 0.02], [2.0, 4.72 + i * 0.16, z * 1.03 + 0.02], [PINK, GOLD, TEAL][i], 0.5)
+			for x in [-0.85, 0.85]:
+				m.cone([x, 5.55, z * 1.02], [x, 5.55, z * 1.12], 0.42, 0.42, J.INK, 16)
+				J.torus(m, [x, 5.55, z * 1.14], 0.3, 0.06, J.WHITE, [0.0, 0.0, 1.0])
+			m.fin([[-1.3, 3.4, z], [1.3, 3.4, z], [1.05, 4.2, z], [-1.05, 4.2, z]], J.hex("#484068"))
+		m.cone([0, 2.6, 0], [0, 3.4, 0], 0.3, 0.3, TEAL, 10, 0.5)
+		return
+	if wing == 2: # palms, because nobody ever waters them
+		for i in 3:
+			_palm(m, [cos(i * 2.1) * 0.6, 2.6, sin(i * 2.1) * 0.6], 3.4 + i * 1.1)
+		return
 	var t := MB.new() # a goldfish of chrome leaps out of it
 	FishData.make_gold(t)
 	var turn := Basis.from_euler(Vector3(0.95, 0.6, 0.2)) * 2.4
 	for i in t.v.size():
-		m.v.append(turn * t.v[i] + Vector3(0, 5.0, 0))
+		m.v.append(turn * t.v[i] + Vector3(0, 5.0, m.oz))
 		m.n.append((turn * t.n[i]).normalized())
 		var l := t.c[i].get_luminance()
 		m.c.append(Color(0.55 + 0.45 * l, 0.6 + 0.4 * l, 0.75 + 0.35 * l, 0.12))
 		m.x.append(Vector2.ZERO)
-	for i in 3:
-		J.torus(m, [0, 5.0, 0], 2.7 + i * 0.35, 0.05, [PINK, TEAL, GOLD][i] + [1.0], [[0.4, 1.0, 0.1], [-0.3, 1.0, 0.4], [0.0, 1.0, -0.5]][i])
 
 
 static func _carousel(m: MB) -> void:
@@ -845,3 +1052,48 @@ static func _store(m: MB) -> void:
 			for z in [8.0, 21.5]:
 				J.torus(m, [x, TOP - 0.6, z * s], 1.5, 0.06, PINK + [1.0], [0.0, 1.0, 0.0])
 				J.torus(m, [x, TOP - 0.6, z * s], 1.1, 0.06, TEAL + [1.0], [0.0, 1.0, 0.0])
+
+
+# the ball over the rink, and lines on its floor
+static func _disco(m: MB) -> void:
+	var at := Vector3(-56, 8.4, 0)
+	m.cone([-56, TOP, 0], [-56, 9.8, 0], 0.03, 0.03, J.INK, 5)
+	for i in 12:
+		for j in 24:
+			var a := (i + 0.5) * PI / 12
+			var b := j * TAU / 24
+			var d := Vector3(sin(a) * cos(b), cos(a), sin(a) * sin(b))
+			var u := d.cross(Vector3.UP).normalized() * 0.17 * sin(a)
+			var w := d.cross(u).normalized() * 0.16
+			var p := at + d * 1.4
+			var q := []
+			for t in [-u - w, u - w, u + w, -u + w]:
+				var z: Vector3 = p + t
+				q.append([z.x, z.y, z.z])
+			m.fin(q, [[0.95, 0.95, 1.0], PINK, TEAL, [0.8, 0.8, 0.9], GOLD][(i * 7 + j * 3) % 5], null, 0.55 if (i + j) % 3 == 0 else 0.1)
+	for r in [3.0, 5.5]:
+		J.torus(m, [-56, 0.02, 0], r, 0.05, [PINK, TEAL][int(r) % 2] + [0.9], [0.0, 1.0, 0.0])
+	Neon.sign(m, "ROLLER REEF", [-69.8, 9.2, 0.0], [0, 0, -1], 1.8, VIOLET)
+
+
+# what is on tonight: a fin in the moonlight
+static func _pictures(m: MB) -> void:
+	Neon.sign(m, "THE JUNGLE", [-69.8, 9.2, 0.0], [0, 0, -1], 1.8, LIME)
+	for q in [[-62.8, 3.0], [-55.6, 6.0], [-49.0, 3.4], [-62.8, -3.4], [-55.6, -6.0], [-49.0, -3.0], [-59.0, 13.0], [-59.0, -13.0]]:
+		_palm(m, [q[0], 0.0, q[1]], 5.2 + sin(q[0] * 3.0 + q[1]))
+	m.wide = WIDE
+	for s in [1.0, -1.0]:
+		for y in [0.0, UP]:
+			var x := 69.9
+			var at := func(u: float, up: float, near: float) -> Array: return [x - near, y + up, (17.2 + u) * s]
+			m.fin([at.call(-5.6, 0.9, 0.0), at.call(5.6, 0.9, 0.0), at.call(5.6, 4.3, 0.0), at.call(-5.6, 4.3, 0.0)], [0.1, 0.16, 0.42], null, 0.9)
+			m.fin([at.call(-5.6, 0.9, 0.02), at.call(5.6, 0.9, 0.02), at.call(5.6, 2.0, 0.02), at.call(-5.6, 2.0, 0.02)], [0.03, 0.09, 0.2], null, 0.9)
+			var moon := []
+			for i in 18:
+				moon.append(at.call(2.8 + cos(i * TAU / 18) * 0.6, 3.4 + sin(i * TAU / 18) * 0.6, 0.03))
+			m.fin(moon, [1.0, 0.96, 0.8], null, 1.0)
+			m.fin([at.call(-1.6, 1.8, 0.05), at.call(0.5, 1.8, 0.05), at.call(0.3, 2.6, 0.05), at.call(0.6, 3.2, 0.05), at.call(-0.4, 2.8, 0.05)], [0.01, 0.02, 0.05], null, 0.6)
+			for i in 4:
+				m.fin([at.call(1.6 + i * 0.3, 1.8 - i * 0.24, 0.04), at.call(4.2 - i * 0.4, 1.8 - i * 0.24, 0.04), at.call(4.0 - i * 0.4, 1.74 - i * 0.24, 0.04), at.call(1.8 + i * 0.3, 1.74 - i * 0.24, 0.04)], [0.8, 0.8, 0.7], null, 0.8)
+			Neon.sign(m, "ONE" if y == 0 else "TWO", [46.5, y + 3.5, 8.9 * s], [-s, 0, 0], 0.6, GOLD)
+	m.wide = 0.0

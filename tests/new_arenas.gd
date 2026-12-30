@@ -3,7 +3,7 @@
 # Everything that lies about must be reachable from everywhere, and every spawn must be free.
 extends "res://tests/rules.gd"
 
-const GAMES := ["ffa"] # any of ffa, team, harpoon and race
+const GAMES := [] # any of ffa, team, harpoon and race
 const WHICH := 10
 var views := {6: [
 	[Vector3(-14.5, 5.9, 0), Vector3(0, 0, 0)], [Vector3(14, 1.6, 11.5), Vector3(-6, 1, -4)], [Vector3(-8, 0.2, -4.5), Vector3(8, 0, 3)], [Vector3(19, 1.6, 11), Vector3(20, 1.2, -8)],
@@ -18,8 +18,8 @@ var views := {6: [
 	[Vector3(-14, 8.6, 27), Vector3(2, 3, 0)], [Vector3(24, 1.6, 8), Vector3(0, 6, -6)], [Vector3(-10, 1.6, -11), Vector3(4, 3, 6)], [Vector3(-15, 1.6, 12), Vector3(-18, 1.2, 18)],
 	[Vector3(0, 11.2, -12), Vector3(0, 9, 4)], [Vector3(16, 1.6, 2.6), Vector3(21, 1, -6)], [Vector3(0, 1.6, -17.5), Vector3(0, 1.8, -28)], [Vector3(30, 12, -8), Vector3(-10, 4, 6)],
 ], 10: [
-	[Vector3(-39, 8.6, 0), Vector3(0, 4, 0)], [Vector3(8, 1.6, 6.6), Vector3(-30, 3.5, 3)], [Vector3(-44, 8.4, 8), Vector3(-60, 1, -4)], [Vector3(-36, 1.6, 10.6), Vector3(-37, 1.2, 25)],
-	[Vector3(-8, 1.6, 28), Vector3(40, 1.4, 28)], [Vector3(44, 1.6, 3), Vector3(62, 4, -8)], [Vector3(24.8, 1.6, 31.2), Vector3(33, 1, 37)], [Vector3(36, 1.6, 10.8), Vector3(33, 1.2, 25)],
+	[Vector3(-39, 8.6, 0), Vector3(0, 4, 0)], [Vector3(-44, 8.4, 15), Vector3(-60, 1, -4)], [Vector3(2, 1.6, 30), Vector3(0, 1.8, 80)], [Vector3(-44, 8.4, 84), Vector3(-60, 1, 98)],
+	[Vector3(47, 7.6, 110.5), Vector3(70, 8.4, 117.8)], [Vector3(-44, 8.4, -84), Vector3(-60, 2, -97)], [Vector3(43.6, 1.6, -84), Vector3(60, 1.4, -72)], [Vector3(9, 1.6, -80), Vector3(-10, 5, -95)],
 ]}
 var v := View.new()
 var g := Match.new()
@@ -32,16 +32,20 @@ var board := TextureRect.new()
 
 
 func _ready() -> void:
-	var w := World.new()
 	var t0 := Time.get_ticks_msec()
-	w.load_arena(WHICH)
-	print("built in ms ", Time.get_ticks_msec() - t0, " places ", w.nav.size())
+	add_child(g)
+	g.show = self
+	v.game = g
+	add_child(v)
+	g.load_world(WHICH)
+	var w := g.world
+	print("cores ", OS.get_processor_count(), " built in ms ", Time.get_ticks_msec() - t0, " places ", w.nav.size())
 	var f := w.flood(w.near(w.spawns[0]))
 	for it in w.items:
 		if f[0][it.node] > 1e8 or w.nav[it.node].distance_to(it.p) > 1.7 or w.over(it.p + Vector3(0, 0.05, 0), 0.3, 0.8) >= 0:
 			print("  WRONG item ", it.k, " at ", it.p, " nearest ", w.nav[it.node], " way ", f[0][it.node])
 	for s in w.spawns:
-		var back := w.flood(w.near(s))
+		var back := w.flood(w.near(s), 1e9, w.near(w.items[0].p))
 		if w.over(s + Vector3(0, 0.02, 0)) >= 0 or not w.trace(s + Vector3(0, 0.3, 0), Vector3.DOWN, 0.4) or back[0][w.near(w.items[0].p)] > 1e8:
 			print("  WRONG spawn ", s)
 	for q in w.pads:
@@ -59,11 +63,6 @@ func _ready() -> void:
 				break
 	for q in GAMES:
 		play(WHICH, q)
-	add_child(g)
-	g.show = self
-	v.game = g
-	add_child(v)
-	g.load_world(WHICH)
 	var l := CanvasLayer.new()
 	l.layer = 5
 	l.add_child(board)

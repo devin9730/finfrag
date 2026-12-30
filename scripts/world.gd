@@ -6,7 +6,7 @@ const RADIUS := 0.45 # half the width of a fish
 const HEIGHT := 1.75
 const NAV_STEP := 1.5
 const CELL := 4.0
-const CELLS := 48 # the grid covers 96 metres each way from the middle
+const CELLS := 72 # the grid covers 144 metres each way from the middle
 const SUN := Vector3(0.363803, 0.883522, 0.311831)
 
 var index := 0
@@ -28,6 +28,8 @@ var hunter := 0.0 # after how many seconds something wakes up, or 0 for never
 
 var mesh: ArrayMesh
 var deco: ArrayMesh
+var more: Array[ArrayMesh] = []
+var walls: Array[ArrayMesh] = [] # the same for the parts after the first
 var glass: ArrayMesh
 var lava: ArrayMesh
 
@@ -92,20 +94,27 @@ func load_arena(i: int, with_models := true) -> void:
 	base_items = items.size()
 	_make_boxes()
 	_sort_lights()
+	# the models are put together on other cores while light and ways are worked out here
+	var jobs := []
+	if with_models:
+		jobs = [kit.deco] + kit.more
+		for f in [kit.glass, kit.lava]:
+			if f != null:
+				jobs.append(f)
+	var made := jobs.map(func(_f): return MB.new())
+	var task := WorkerThreadPool.add_group_task(func(i): jobs[i].call(made[i]), jobs.size(), -1, true) if with_models else -1
 	if with_models:
 		_bake()
-		var m := MB.new()
-		kit.deco.call(m)
-		deco = m.done()
-		if kit.glass != null:
-			m = MB.new()
-			kit.glass.call(m)
-			glass = m.done()
-		if kit.lava != null:
-			m = MB.new()
-			kit.lava.call(m)
-			lava = m.done()
 	_build_nav()
+	if with_models:
+		WorkerThreadPool.wait_for_group_task_completion(task)
+		deco = made.pop_front().done()
+		for f in kit.more:
+			more.append(made.pop_front().done())
+		if kit.glass != null:
+			glass = made.pop_front().done()
+		if kit.lava != null:
+			lava = made.pop_front().done()
 	for it in items:
 		it.node = near(it.p)
 
@@ -281,10 +290,13 @@ func light_at(p: Vector3, n := Vector3.ZERO) -> Vector3:
 		if q > l[2] or q < 1e-6:
 			continue
 		var c := 0.7 if free else v.dot(n) / q
-		if c <= 0.0 or not clear(p, l[0], true):
+		if c <= 0.0:
 			continue
 		var k: float = 1.0 - q / l[2]
-		r += l[1] * (k * k * (0.25 + 0.75 * c) * 1.7)
+		var add: Vector3 = l[1] * (k * k * (0.25 + 0.75 * c) * 1.7)
+		if kit.quick and add.x + add.y + add.z < 0.09 or not clear(p, l[0], true):
+			continue
+		r += add
 	return r
 
 
@@ -296,20 +308,36 @@ func _bake() -> void:
 	if not _parts.is_empty():
 		var g := WorkerThreadPool.add_group_task(_bake_part, _parts.size(), -1, true)
 		WorkerThreadPool.wait_for_group_task_completion(g)
-	var out := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedFloat32Array()]
-	for p in _parts:
+	var zones: Array = kit.zones if not kit.zones.is_empty() else [0.0]
+	var all := zones.map(func(_z): return [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedFloat32Array()])
+	for n in _parts.size():
+		var to := 0
+		if n < _drawn.size():
+			var z := (lo[_drawn[n]].z + hi[_drawn[n]].z) / 2
+			for i in zones.size():
+				if absf(z - zones[i]) < absf(z - zones[to]):
+					to = i
 		for i in 5:
-			out[i].append_array(p[i])
+			all[to][i].append_array(_parts[n][i])
 	_parts = []
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = out[0]
-	arr[Mesh.ARRAY_NORMAL] = out[1]
-	arr[Mesh.ARRAY_COLOR] = out[2]
-	arr[Mesh.ARRAY_TEX_UV] = out[3]
-	arr[Mesh.ARRAY_CUSTOM0] = out[4]
-	mesh = ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	for i in zones.size():
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = all[i][0]
+		arr[Mesh.ARRAY_NORMAL] = all[i][1]
+		arr[Mesh.ARRAY_COLOR] = all[i][2]
+		arr[Mesh.ARRAY_TEX_UV] = all[i][3]
+		arr[Mesh.ARRAY_CUSTOM0] = all[i][4]
+		var made := ArrayMesh.new()
+		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		if i == 0:
+			mesh = made
+		else:
+			walls.append(made)
+
+
+func in_sight(eye: Vector3, part: int) -> bool:
+	return not kit.in_sight.is_valid() or kit.in_sight.call(eye, part)
 
 
 func _bake_part(which: int) -> void:
@@ -347,13 +375,14 @@ func _bake_box(b: int, out: Array) -> void:
 	var m: Array = mats[b]
 	var glows: bool = m[3] == 6 or m[3] == 10 or m[3] == 11
 	var dome := PackedVector3Array()
-	for i in 9:
-		var y := (i + 0.5) / 9.0
+	var rays := 5 if kit.quick else 9
+	for i in rays:
+		var y := (i + 0.5) / rays
 		var q := sqrt(1.0 - y * y)
 		dome.append(Vector3(cos(i * 2.4) * q, y, sin(i * 2.4) * q))
 	for ax in 3:
 		for s in [-1.0, 1.0]:
-			if ax == 1 and s < 0 and a.y <= -1.0:
+			if ax == 1 and (s < 0 and a.y <= -1.0 or s > 0 and z.y > kit.roof):
 				continue
 			var u := (ax + 1) % 3
 			var v := (ax + 2) % 3
@@ -383,7 +412,7 @@ func _bake_box(b: int, out: Array) -> void:
 							var t := _ray(q, dir, 3.2, _lit)
 							if t.y >= 0:
 								occ += 1.0 - t.x / 3.2
-						c = light_at(q, n) * (1.0 - 0.75 * occ / 9.0)
+						c = light_at(q, n) * (1.0 - 0.75 * occ / rays)
 					pts.append(p)
 					cols.append(c)
 					hid.append(1 if h else 0)
@@ -409,8 +438,9 @@ func _bake_box(b: int, out: Array) -> void:
 func _build_nav() -> void:
 	var lists: Array = []
 	var far := int(kit.reach / NAV_STEP)
+	var far_z := int(maxf(kit.reach, kit.reach_z) / NAV_STEP)
 	for i in range(-far, far + 1):
-		for j in range(-far, far + 1):
+		for j in range(-far_z, far_z + 1):
 			var x := i * NAV_STEP
 			var z := j * NAV_STEP
 			if kit.lim != null and (absf(x) > kit.lim or absf(z) > kit.lim):
@@ -427,13 +457,16 @@ func _build_nav() -> void:
 					lists.append([])
 			if not here.is_empty():
 				_nav_at[Vector2i(i, j)] = here
-	for key in _nav_at:
-		for a in _nav_at[key]:
-			for di in range(-1, 2):
-				for dj in range(-1, 2):
-					if di == 0 and dj == 0:
-						continue
-					_link_cell(a, key + Vector2i(di, dj), di, dj, lists)
+	var keys := _nav_at.keys()
+	var part := func(which: int) -> void: # each writes only into the lists of its own places
+		for q in range(which * 64, mini(which * 64 + 64, keys.size())):
+			for a in _nav_at[keys[q]]:
+				for di in range(-1, 2):
+					for dj in range(-1, 2):
+						if di != 0 or dj != 0:
+							_link_cell(a, keys[q] + Vector2i(di, dj), di, dj, lists)
+	if not keys.is_empty():
+		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(part, ceili(keys.size() / 64.0), -1, true))
 	for p in pads:
 		_link_jump(p.p, p.t, 1, p.T * 9.0, lists)
 	for t in teles:
@@ -467,7 +500,8 @@ func _link_cell(ia: int, key: Vector2i, di: int, dj: int, lists: Array) -> void:
 		if not ok:
 			continue
 		if dy < -0.8: # only the first ledge below
-			if not trace(Vector3(b.x, a.y + 0.3, b.z), Vector3.DOWN, 30.0) or absf(a.y + 0.3 - hit_t - b.y) > 0.05:
+			var down := _ray(Vector3(b.x, a.y + 0.3, b.z), Vector3.DOWN, 30.0, _solid) # not trace, which is for one thread
+			if down.y < 0 or absf(a.y + 0.3 - down.x - b.y) > 0.05:
 				continue
 		elif abyss:
 			var gap := false

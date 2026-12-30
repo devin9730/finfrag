@@ -1,20 +1,21 @@
-# The Undertow: the thing that wakes up in The Mall when a match takes too long. It swims after the nearest fish, a
-# little slower than they are at first, and takes whoever it reaches. Then it is gone for a while and comes back out
-# of another dark corner. Nothing hurts it. The host's computer moves it; guests are told where it is.
+# The Undertow: the thing in The Mall. Every minute and a half the lights fail for half a minute, and it comes out of a
+# dark corner not far from somebody. It is faster than a fish that only swims, so hop, turn corners and use the back
+# doors. Whoever it reaches is gone, and it goes for the next one. Nothing hurts it. The host's computer moves it; guests are told where it is.
 class_name Hunter
 extends RefCounted
 
-const WARNING := 30.0 # seconds before it wakes that the loudspeakers say so
-const SLOW := 7.6 # metres a second when it wakes. The slowest fish swims 9
-const FAST := 10.4
-const GROWS := 0.011 # what it gains each second
+const WARNING := 10.0 # seconds before it wakes that the loudspeakers say so
+const LASTS := 30.0 # seconds of each hunt
+const SPEED := 13.0 # metres a second. Fish swim 9 to 12 and faster when they hop
+const GROWS := 0.4 # what it gains with every hunt
+const MOST := 16.0
 const REACH := 1.7
 
 var p := Vector3.ZERO # the middle of it, a metre above the floor
 var v := Vector3.ZERO
-var awake := false # the lights are out from now on
+var awake := false # the lights are out
 var out := false # it is somewhere in the arena right now
-var age := 0.0
+var times := 0 # hunts so far
 
 var _said := false
 var _rest := 2.5
@@ -27,17 +28,28 @@ var _to := Vector3.ZERO # guests: where the host says it is
 func tick(m: Match, dt: float) -> void:
 	if m.over:
 		return
-	var wakes: float = m.world.hunter
-	if not _said and m.t > wakes - WARNING:
+	var every: float = m.world.hunter
+	var into := fmod(m.t, every)
+	var hunts := m.t >= every and into < LASTS
+	if hunts:
+		_said = false
+	elif not _said and into > every - WARNING:
 		_said = true
 		m.notice_all("Attention shoppers: the mall closes in %d seconds" % roundi(WARNING))
-	if not awake:
-		if m.t < wakes:
-			return
+	if hunts and not awake:
 		awake = true
-		m.notice_all("The mall is closed. You are not alone")
-		m.wsfx("slam", World.v3(m.world.kit.lairs[0]), 1.0, 0.4)
-	age += dt
+		times += 1
+		_rest = 0.8
+		m.notice_all("The mall is closed. You are not alone" if times == 1 else "It is back. Run")
+		m.wsfx("slam", m.me.p, 0.9, 0.4)
+	elif awake and not hunts:
+		if out:
+			_smoke(m, p)
+		awake = false
+		out = false
+		m.notice_all("The lights come back on. For now")
+	if not awake:
+		return
 	if not out:
 		_rest -= dt
 		if _rest <= 0:
@@ -49,11 +61,10 @@ func tick(m: Match, dt: float) -> void:
 	var goal := p
 	if _at < _path.size():
 		goal = _path[_at]
-		if goal.distance_to(p) < 0.9:
+		if goal.distance_to(p) < 1.1:
 			_at += 1
 	var d := goal - p
-	var speed := minf(FAST, SLOW + GROWS * age)
-	v = v.lerp(d.normalized() * speed if d.length() > 0.2 else Vector3.ZERO, 1 - exp(-dt * 5))
+	v = v.lerp(d.normalized() * minf(MOST, SPEED + GROWS * (times - 1)) if d.length() > 0.2 else Vector3.ZERO, 1 - exp(-dt * 7))
 	p += v * dt
 	for e in m.ents.duplicate():
 		if not e.dead and e.safe <= 0 and e.mid().distance_to(p) < REACH and m.world.clear(p, e.mid()):
@@ -61,26 +72,31 @@ func tick(m: Match, dt: float) -> void:
 			return
 
 
+func _smoke(m: Match, at: Vector3) -> void:
+	m.burst(at, 26, Color(0.02, 0.015, 0.03), 4, 1.6, 2, 1.0)
+
+
 func _take(m: Match, e: Swimmer) -> void:
 	m.wsfx("slam", e.p, 1.0, 0.45)
-	m.burst(e.mid(), 26, Color(0.02, 0.015, 0.03), 4, 1.6, 2, 1.0)
+	_smoke(m, e.mid())
 	m.hurt(e, e, 9999, Vector3.ZERO, "dark")
 	out = false
-	_rest = randf_range(5, 8)
+	_rest = 2.5
 
 
-# out of the corner that is furthest from everybody
+# out of a corner some forty metres from somebody, so that they hear it coming
 func _appear(m: Match) -> void:
-	var best := -1.0
+	var there := m.ents.filter(func(e): return not e.dead and e.safe <= 0)
+	if there.is_empty():
+		return
+	var e: Swimmer = there.pick_random()
+	var best := 1e9
 	for q in m.world.kit.lairs:
-		var at := World.v3(q)
-		var d := 200.0
-		for e in m.ents:
-			if not e.dead:
-				d = minf(d, e.p.distance_to(at))
-		if d > best:
+		var at := World.v3(q) + Vector3(0, 1, 0)
+		var d := absf(e.p.distance_to(at) - 40)
+		if d < best:
 			best = d
-			p = at + Vector3(0, 1, 0)
+			p = at
 	v = Vector3.ZERO
 	out = true
 	_plan = 0
