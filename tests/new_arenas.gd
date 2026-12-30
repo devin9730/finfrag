@@ -3,7 +3,7 @@
 # Everything that lies about must be reachable from everywhere, and every spawn must be free.
 extends "res://tests/rules.gd"
 
-const GAMES := [] # any of ffa, team, harpoon and race
+const GAMES := ["ffa"] # any of ffa, team, harpoon and race
 const WHICH := 10
 var views := {6: [
 	[Vector3(-14.5, 5.9, 0), Vector3(0, 0, 0)], [Vector3(14, 1.6, 11.5), Vector3(-6, 1, -4)], [Vector3(-8, 0.2, -4.5), Vector3(8, 0, 3)], [Vector3(19, 1.6, 11), Vector3(20, 1.2, -8)],
@@ -18,8 +18,8 @@ var views := {6: [
 	[Vector3(-14, 8.6, 27), Vector3(2, 3, 0)], [Vector3(24, 1.6, 8), Vector3(0, 6, -6)], [Vector3(-10, 1.6, -11), Vector3(4, 3, 6)], [Vector3(-15, 1.6, 12), Vector3(-18, 1.2, 18)],
 	[Vector3(0, 11.2, -12), Vector3(0, 9, 4)], [Vector3(16, 1.6, 2.6), Vector3(21, 1, -6)], [Vector3(0, 1.6, -17.5), Vector3(0, 1.8, -28)], [Vector3(30, 12, -8), Vector3(-10, 4, 6)],
 ], 10: [
-	[Vector3(-39, 8.6, 0), Vector3(0, 4, 0)], [Vector3(-44, 8.4, 15), Vector3(-60, 1, -4)], [Vector3(2, 1.6, 30), Vector3(0, 1.8, 80)], [Vector3(-44, 8.4, 84), Vector3(-60, 1, 98)],
-	[Vector3(47, 7.6, 110.5), Vector3(70, 8.4, 117.8)], [Vector3(-44, 8.4, -84), Vector3(-60, 2, -97)], [Vector3(43.6, 1.6, -84), Vector3(60, 1.4, -72)], [Vector3(9, 1.6, -80), Vector3(-10, 5, -95)],
+	[Vector3(-36.5, 8.6, 36.5), Vector3(0, 2, 0)], [Vector3(22, 1.6, 24), Vector3(0, 3, 6)], [Vector3(-20, 1.6, 39.5), Vector3(36, 4, 42)], [Vector3(39, 7.6, 50), Vector3(62, 3, 56)],
+	[Vector3(-50, 7.6, 39), Vector3(-53, 5, 70)], [Vector3(-39, 7.6, -50), Vector3(-60, 3, -54)], [Vector3(50, 7.6, -39), Vector3(54, 5, -70)], [Vector3(-30, 1.6, 61.5), Vector3(20, 1.4, 61.5)],
 ]}
 var v := View.new()
 var g := Match.new()

@@ -15,7 +15,7 @@ static func list() -> Array:
 		{"name": "The Rapture", "note": "A drowned city of brass and neon: four halls, two floors and glass tunnels. Made for 8 fish.", "fog": "#0f4650", "den": 0.0105, "amb": [0.21, 0.27, 0.28], "sun": [0, 0, 0], "build": ArenaTheRapture.build_the_rapture},
 		{"name": "The Lost City", "note": "Atlantis, from the canals up to the temple roof. Seven floors and a lot of launch pads. Made for 8 fish.", "fog": "#2a8f9c", "den": 0.0085, "amb": [0.34, 0.41, 0.43], "sun": [0.95, 0.88, 0.66], "build": ArenaTheLostCity.build_the_lost_city},
 		{"name": "The Globe", "note": "A Christmas village in a snow globe, on a table in somebody's living room. Made for 6 fish.", "fog": "#2b4270", "den": 0.006, "amb": [0.27, 0.31, 0.44], "sun": [0.36, 0.42, 0.6], "room": 1, "snow": 1, "build": ArenaTheGlobe.build_the_globe},
-		{"name": "The Mall", "note": "It is 1986 and you will get lost: three halls, 78 shops and dark corridors behind them. Every 90 seconds the lights fail and something hunts for 30. Made for 12 fish.", "fog": "#2a1c40", "den": 0.0085, "amb": [0.15, 0.145, 0.18], "sun": [0, 0, 0], "hunter": 90.0, "build": ArenaTheMall.build_the_mall},
+		{"name": "The Mall", "note": "It is 1986: a food court, 44 shops round it and dark corridors behind them. After a minute and a half the lights go out, your weapons are gone, and something hunts you for two minutes. Made for 12 fish.", "fog": "#2a1c40", "den": 0.0085, "amb": [0.15, 0.145, 0.18], "sun": [0, 0, 0], "hunter": 90.0, "speakers": 1, "build": ArenaTheMall.build_the_mall},
 	]
 
 

@@ -529,6 +529,9 @@ func _key(ev: InputEventKey) -> void:
 			hud.show_board()
 		KEY_ESCAPE, KEY_P:
 			pause(true)
+		KEY_F when game.unarmed():
+			view.torch_on = not view.torch_on
+			audio.sfx("tick", null, 0.6, 0.7)
 		KEY_E, KEY_F, KEY_SHIFT:
 			game.keys.ab = 1
 		KEY_Q:

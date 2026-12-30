@@ -9,6 +9,7 @@ var x := PackedVector2Array() # x is how much the point sways
 var aux = null
 var oz := 0.0 # moves everything along z, and wide moves the two sides apart (see ArenaKit)
 var wide := 0.0
+var turn := 0
 
 
 func _init(sway = null) -> void:
@@ -23,7 +24,12 @@ func pt(p, nor, col, e = 0.0):
 
 
 func _pv(p: Vector3, nor: Vector3, col, e: float) -> void:
-	v.append(p if oz == 0 and wide == 0 else Vector3(p.x, p.y, p.z + oz + (signf(p.z) * wide if absf(p.z) > 4.2 else 0.0)))
+	if oz != 0 or wide != 0:
+		p.z += oz + (signf(p.z) * wide if absf(p.z) > 4.2 else 0.0)
+	if turn > 0:
+		p = [Vector3(p.z, p.y, -p.x), Vector3(-p.x, p.y, -p.z), Vector3(-p.z, p.y, p.x)][turn - 1]
+		nor = [Vector3(nor.z, nor.y, -nor.x), Vector3(-nor.x, nor.y, -nor.z), Vector3(-nor.z, nor.y, nor.x)][turn - 1]
+	v.append(p)
 	n.append(nor)
 	c.append(Color(col[0], col[1], col[2], col[3] if col.size() > 3 else e))
 	x.append(Vector2(aux.call([p.x, p.y, p.z]) if aux != null else 0.0, 0.0))

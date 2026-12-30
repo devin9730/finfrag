@@ -13,7 +13,7 @@ const NAMES := {
 	"land": "land", "pad": "jump-pad", "tele": "teleporter", "pop": "pop", "health": "health", "mega": "whale-tin",
 	"scale": "scale", "armor": "armour", "ammo": "ammo", "frenzy": "frenzy", "gib": "burst", "ab": "ability",
 	"slam": "slam", "medal": "medal", "end": "match-end", "tick": "tick", "krill2": "krill-double",
-	"krill3": "krill-triple", "krill4": "krill-quad", "krill5": "krill-ultra", "krill6": "krill-krillionaire", "rumble": "rumble",
+	"krill3": "krill-triple", "krill4": "krill-quad", "krill5": "krill-ultra", "krill6": "krill-krillionaire", "rumble": "rumble", "hunt": "hunting",
 }
 # How loud each recording that comes with the game is played. The recordings were measured and set so that your own
 # shots, blasts and krills stand out, and footwork and pickups stay under them. 1 plays a file as it is
@@ -62,6 +62,11 @@ var _tunes := 0.35
 var _voice := AudioStreamPlayer.new()
 var _voice_in := 0.0
 var _growl: AudioStreamPlayer3D # what hunts you in The Mall
+# The loudspeakers of The Mall: one for the music and one for the call. They sound from where the nearest speakers hang
+var _speaker: AudioStreamPlayer3D
+var _caller: AudioStreamPlayer3D
+var _said := -1 # how many times it has been called in this hunt
+var _over_speakers := false
 var _arcs := {} # fish: [player, time of its last shot]
 var _decks: Array[AudioStreamPlayer] = []
 var _deck := 0
@@ -82,6 +87,32 @@ func _ready() -> void:
 	stop.pre_gain_db = 2
 	stop.ceiling_db = -1.5
 	AudioServer.add_bus_effect(0, stop)
+	for bus in ["Tannoy", "Call"]: # small loudspeakers high up in a large hall
+		if AudioServer.get_bus_index(bus) < 0:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, bus)
+			AudioServer.set_bus_send(i, "Music" if bus == "Tannoy" else "Sound")
+			var low := AudioEffectHighPassFilter.new()
+			low.cutoff_hz = 480
+			AudioServer.add_bus_effect(i, low)
+			AudioServer.add_bus_effect(i, low.duplicate())
+			var high := AudioEffectLowPassFilter.new()
+			high.cutoff_hz = 3300
+			AudioServer.add_bus_effect(i, high)
+			var rough := AudioEffectDistortion.new()
+			rough.mode = AudioEffectDistortion.MODE_OVERDRIVE
+			rough.drive = 0.22 if bus == "Tannoy" else 0.35
+			rough.post_gain = -2
+			AudioServer.add_bus_effect(i, rough)
+			var hall := AudioEffectReverb.new()
+			hall.room_size = 0.86
+			hall.damping = 0.55
+			hall.predelay_msec = 45
+			hall.hipass = 0.25
+			hall.wet = 0.3 if bus == "Tannoy" else 0.42
+			hall.dry = 0.75
+			AudioServer.add_bus_effect(i, hall)
 	for i in 20:
 		var p := AudioStreamPlayer.new()
 		p.bus = "You"
@@ -100,6 +131,12 @@ func _ready() -> void:
 		folders.append(OS.get_executable_path().get_base_dir() + "/")
 	folders.append("user://")
 	_load_all()
+	_speaker = _place_player()
+	_speaker.bus = "Tannoy"
+	_caller = _place_player()
+	_caller.bus = "Call"
+	for p in [_speaker, _caller]:
+		p.attenuation_filter_cutoff_hz = 20500
 	_growl = _place_player()
 	_growl.attenuation_filter_cutoff_hz = 20500
 	_growl.stream = _looped(bank.rumble[0][0]) if bank.has("rumble") else _own_rumble()
@@ -142,6 +179,58 @@ func _rumble() -> void:
 	_growl.position = h.p
 	_growl.pitch_scale = 1.05 - 0.2 * k
 	_growl.volume_linear = lerpf(_growl.volume_linear, 1.9 * k * k + 0.06 * k, 0.12)
+
+
+# In an arena with loudspeakers the battle music comes out of them instead of out of nowhere. When the lights fail it
+# dies away, and the call is played in its place
+func _tannoy(dt: float) -> void:
+	var here: bool = game != null and game.on and game.world != null and not game.world.kit.speakers.is_empty() and _track == "battle"
+	if here != _over_speakers:
+		_over_speakers = here
+		var deck := _decks[_deck]
+		if here and deck.stream != null:
+			_speaker.stream = deck.stream
+			_speaker.volume_linear = 0.0
+			_speaker.play(deck.get_playback_position())
+		deck.stream_paused = here
+	if not here:
+		if _speaker.playing:
+			_speaker.volume_linear = move_toward(_speaker.volume_linear, 0, dt * 2)
+			if _speaker.volume_linear <= 0.001:
+				_speaker.stop()
+		_caller.stop()
+		_said = -1
+		return
+	# those near you together: straight above when you are under one, from the side when it is further along
+	var at := Vector3.ZERO
+	var all := 0.0
+	var near := 1e9
+	for q in game.world.kit.speakers:
+		var p := World.v3(q)
+		var d := p.distance_squared_to(view.eye) + (30.0 if absf(p.y - view.eye.y - 2) > 6 else 0.0)
+		near = minf(near, d)
+		var w := 1 / pow(d + 2, 2)
+		at += p * w
+		all += w
+	at /= all
+	var loud := clampf(1.15 - sqrt(near) / 45, 0.35, 1)
+	for p in [_speaker, _caller]:
+		p.position = p.position.lerp(at, 1 - exp(-dt * 5)) if p.position.distance_to(at) < 40 else at
+	var h := game.hunter
+	var dark := h != null and h.awake and not game.over
+	_speaker.volume_linear = move_toward(_speaker.volume_linear, 0.0 if dark else 2.6 * loud, dt * (3.0 if dark else 1.5))
+	_speaker.pitch_scale = move_toward(_speaker.pitch_scale, 0.55 if dark else 1.0, dt * 0.6) # the tape runs down
+	if dark:
+		var n := int(h.since / Hunter.CALLS)
+		if n != _said and bank.has("hunt"):
+			_said = n
+			_caller.stream = bank.hunt[0][0]
+			_caller.play()
+		_caller.volume_linear = 5.0 * loud
+	else:
+		_said = -1
+	_caller.stream_paused = view.paused
+	_speaker.stream_paused = view.paused
 
 
 func _place_player() -> AudioStreamPlayer3D:
@@ -343,6 +432,7 @@ func play_track(n: String) -> void:
 		out.tween_callback(old.stop)
 	if not music.has(n):
 		return
+	deck.stream_paused = false
 	deck.stream = music[n]
 	deck.volume_linear = 0.0 if old.playing else TRACKS[n]
 	deck.play()
@@ -353,6 +443,7 @@ func play_track(n: String) -> void:
 func _process(dt: float) -> void:
 	_now += dt
 	_rumble()
+	_tannoy(dt)
 	var to := 1.0 if _voice.playing or _voice_in > 0 else 0.0
 	if absf(to - _duck) > 0.001:
 		_duck = move_toward(_duck, to, dt / (0.08 if to > _duck else 0.35))

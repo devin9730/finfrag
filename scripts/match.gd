@@ -240,6 +240,11 @@ func start(keep := false) -> void:
 	tell_show("match_started")
 
 
+# while something hunts in the dark, nobody can shoot
+func unarmed() -> bool:
+	return hunter != null and hunter.awake and not over
+
+
 func wake_hunter() -> void:
 	hunter = Hunter.new() if world.hunter > 0 else null
 
@@ -918,7 +923,7 @@ func muzzle(e: Swimmer) -> Vector3:
 
 
 func fire(e: Swimmer) -> void:
-	if e.cool > 0 or e.sw > 0 or e.dead:
+	if e.cool > 0 or e.sw > 0 or e.dead or unarmed():
 		return
 	var slot := e.w
 	var w := Weapons.LIST[slot]

@@ -25,6 +25,8 @@ var now := 0.0
 var shake := 0.0
 var paused := false
 var dim := 1.0 # the lights of the arena. They go down when something wakes up in The Mall
+var torch_on := true
+var torch_mesh: ArrayMesh
 var dread := 0.0 # how near it is to you
 
 var cam := Camera3D.new()
@@ -190,6 +192,7 @@ func _make_models() -> void:
 		var m := MB.new()
 		make.call(m)
 		gun_mesh.append(m.done())
+	torch_mesh = _torch()
 	var wp := Weapons.LIST.map(func(w): return {"rgb": [w.colour.r, w.colour.g, w.colour.b]})
 	WeaponModels.make_items(item, FishData.list(), wp)
 
@@ -234,6 +237,20 @@ func arena_loaded() -> void:
 	_make_stream()
 
 
+# a flashlight, held like a weapon: the lens looks along -z
+func _torch() -> ArrayMesh:
+	var m := MB.new()
+	var grip := J.hex("#c8302c")
+	m.cone([0, 0, 0.3], [0, 0, -0.22], 0.075, 0.075, grip, 12)
+	for i in 5:
+		m.cone([0, 0, 0.24 - i * 0.07], [0, 0, 0.215 - i * 0.07], 0.084, 0.084, J.INK, 12)
+	m.cone([0, 0, -0.22], [0, 0, -0.42], 0.078, 0.15, J.hex("#d8dce0"), 14)
+	m.cone([0, 0, -0.42], [0, 0, -0.46], 0.16, 0.16, J.INK, 14)
+	m.cone([0, 0, -0.462], [0, 0, -0.466], 0.135, 0.135, [1.0, 0.95, 0.75], 14, 1.0)
+	m.box([-0.02, 0.07, -0.12], [0.02, 0.095, -0.04], J.INK)
+	return m.done()
+
+
 func _dim(to: float) -> void:
 	dim = to
 	var w := game.world
@@ -246,12 +263,36 @@ func _gloom(dt: float) -> void:
 	var h := game.hunter if game.on else null
 	dread = h.dread(eye) if h != null and not game.over else 0.0
 	var to := 1.0
+	var quick := 3.0
 	if h != null and h.awake and not game.over:
-		to = 0.6 - 0.2 * dread
-		if dread > 0.05 and sin(now * 31) * sin(now * 17.3 + 1) > 1.05 - dread:
-			to *= 0.45
+		# they flicker while the loudspeakers call, and are as good as out after that
+		var call := fmod(h.since, Hunter.CALLS)
+		to = 0.02
+		quick = 22.0
+		if call < (5.5 if h.since < Hunter.CALLS else 3.0):
+			var n := sin(floorf(now * 5.5) * 12.9898) * 43758.5
+			to = [0.02, 0.05, 0.75, 0.3][int(fposmod(n, 1.0) * 4)] * (1 - call / 7)
 	if absf(dim - to) > 0.002:
-		_dim(lerpf(dim, to, 1 - exp(-dt * (14.0 if dim < 0.7 else 2.5))) if dt > 0 else dim)
+		_dim(lerpf(dim, to, 1 - exp(-dt * quick)) if dt > 0 else dim)
+	# the ground shakes under its weight, step by step
+	if dread > 0 and not paused and not game.me.dead:
+		shake = maxf(shake, minf(1.25, dread * 1.7) * (0.45 + 0.55 * pow(absf(sin(now * 3.6)), 6)))
+
+
+# your flashlight. F turns it off and on while the lights are out
+func _point_torch(dark: bool) -> void:
+	if not dark:
+		torch_on = true # ready for the next time
+	var on := dark and torch_on and not game.me.dead
+	var strength := 0.0
+	if on:
+		strength = clampf((0.75 - dim) * 1.6, 0, 1)
+		if dread > 0.35 and fposmod(sin(floorf(now * 6) * 78.2) * 43758.5, 1.0) < (dread - 0.3) * 0.5:
+			strength *= 0.35 # it does not like what is coming
+	var b := cam.global_transform.basis
+	var at := eye + b.x * 0.16 - b.y * 0.14
+	RenderingServer.global_shader_parameter_set("fin_tp", Vector4(at.x, at.y, at.z, strength))
+	RenderingServer.global_shader_parameter_set("fin_td", (-b.z + b.y * 0.012 * sin(now * 1.9) + b.x * 0.012 * sin(now * 1.3)).normalized())
 
 
 func clear_effects() -> void:
@@ -560,6 +601,7 @@ func draw(dt: float) -> void:
 	_gloom(dt)
 	if game.world != null and game.world.mesh != null:
 		_aim_camera(dt)
+		_point_torch(game.on and game.unarmed())
 		_set_lights()
 		_draw_arena()
 		if game.on:
@@ -652,6 +694,17 @@ func _set_lights() -> void:
 			q.append([m.p, 8.0, Vector3(m.c.r, m.c.g, m.c.b) * 0.6])
 		q.sort_custom(by)
 		l.append_array(q.slice(0, maxi(3, 8 - l.size())))
+	if game.on and game.unarmed():
+		for e in game.ents:
+			if not e.dead and e != game.me and e.p.distance_squared_to(eye) < 1600:
+				var f := e.aim()
+				var o := e.eye() + e.side() * 0.4 - Vector3(0, 0.2, 0)
+				var far := 14.0
+				if game.world.trace(o, f, far):
+					far = game.world.hit_t
+				l.append([o + f * maxf(0.3, far - 1.2), 6.5, Vector3(0.9, 0.82, 0.62)])
+				beam(o + f * 0.5, o + f * minf(far, 7), 0.28, Color(1, 0.93, 0.7), 0.07)
+				sprite(o + f * 0.55, 0.3, Color(1, 0.93, 0.7), 0.5)
 	l.sort_custom(by)
 	if game.on and game.hunter != null and game.hunter.out: # it swallows the light around it
 		l.insert(0, [game.hunter.p, 13.0, Vector3(-0.55, -0.55, -0.5)])
@@ -683,13 +736,13 @@ func _draw_arena() -> void:
 		model(w.glass, Transform3D.IDENTITY, Vector3(1.1, 1.15, 1.15), {"a": 0.17, "nofog": 1.0})
 	for p in w.pads:
 		model(item.pad, place(p.p, atan2(p.p.x - p.t.x, p.p.z - p.t.z)), _amb)
-		sprite(p.p + Vector3(0, 0.5, 0), 1.1, Color(1, 0.7, 0.2), 0.3 + 0.15 * sin(now * 5))
+		sprite(p.p + Vector3(0, 0.5, 0), 1.1, Color(1, 0.7, 0.2), (0.3 + 0.15 * sin(now * 5)) * dim)
 	for t in w.teles:
 		model(item.tele, place(t.p, 0.0 if absf(t.p.z) > absf(t.p.x) else PI / 2), _amb)
 		sprite(t.p + Vector3(0, 1.4, 0), 1.5 + 0.1 * sin(now * 5), Color(0.4, 0.95, 0.9), 0.75)
 	if game.on and game.cfg.mode == "harpoon":
 		return
-	var dim := 0.5 if w.dark else 1.0
+	var here := (0.5 if w.dark else 1.0) * dim
 	for it in w.items:
 		if not it.on or it.p.distance_squared_to(eye) > 8100:
 			continue
@@ -699,20 +752,20 @@ func _draw_arena() -> void:
 		var c := Color(0.5, 1, 0.8)
 		if k == "frenzy":
 			c = Color(1, 0.18, 0.43)
-			model(item.frenzy, place(p, y, 0, 0, Vector3.ONE * (1 + 0.1 * sin(now * 7))), Vector3.ONE * 1.1 * dim)
+			model(item.frenzy, place(p, y, 0, 0, Vector3.ONE * (1 + 0.1 * sin(now * 7))), Vector3.ONE * 1.1 * here)
 		elif k[0] == "w":
 			c = Weapons.LIST[int(k[1])].colour
-			model(gun_mesh[int(k[1])], place(p, y, 0.25, 0, Vector3.ONE * 1.75), Vector3.ONE * 1.15 * dim)
+			model(gun_mesh[int(k[1])], place(p, y, 0.25, 0, Vector3.ONE * 1.75), Vector3.ONE * 1.15 * here)
 		elif k[0] == "a":
 			model(item.ammo[int(k[1])], place(it.p + Vector3(0, 0.3, 0), y * 0.4), _amb)
 			continue
 		else:
 			if k[0] == "h":
 				c = Color(1, 0.8, 0.35)
-			model(item[k], place(p, y), Vector3.ONE * 1.1 * dim)
+			model(item[k], place(p, y), Vector3.ONE * 1.1 * here)
 			if k == "h25" or k == "s5":
 				continue
-		sprite(p, 1.9 if k == "frenzy" else 1.05, c, 0.55 if k == "frenzy" else 0.28)
+		sprite(p, 1.9 if k == "frenzy" else 1.05, c, (0.55 if k == "frenzy" else 0.28) * dim)
 
 
 # how far behind the middle of a fish its tail ends
@@ -732,6 +785,8 @@ func _draw_fish(t: Transform3D, fi: int, gun: int, wig: float, amb: Vector3, o: 
 	with.wig = Vector4(wig * 1.6, f.get("wig", 0.1), 4.4 if f.id == "eel" else 2.3, 0)
 	if o.get("a", 1.0) < 1 or line.a < 0.02:
 		mark = 0 # nobody gives a hidden anglerfish away
+	if game.on and game.unarmed() and dim < 0.3:
+		mark = 0 # and no line gives anybody away in the dark
 	if mark:
 		with.mark = mark
 		o = o.duplicate()
@@ -739,11 +794,14 @@ func _draw_fish(t: Transform3D, fi: int, gun: int, wig: float, amb: Vector3, o: 
 	model(fish_mesh[fi], t, amb, with)
 	var s := 0.6 if f.id in ["blob", "puffer"] else (0.42 if f.id == "hammer" else 0.36)
 	var held := t * place(Vector3(s, -0.22, -0.35), 0, 0, 0, Vector3.ONE * 1.35)
-	model(gun_mesh[gun], held, amb, o)
+	var tool := gun_mesh[gun]
+	if game.on and game.unarmed():
+		tool = torch_mesh
+	model(tool, held, amb, o)
 	if mark:
 		ring(fish_mesh[fi], t, mark, line, with.wig)
 		if gun != Weapons.NET: # a line round every string would hide the net
-			ring(gun_mesh[gun], held, mark, line)
+			ring(tool, held, mark, line)
 	for q in Wardrobe.parts(wear, f.id, now):
 		model(q[0], t * q[1], amb, o)
 		if mark and q[2] == "hat":
@@ -823,7 +881,8 @@ func _draw_hand() -> void:
 	var bt := me.wig * 0.75 if me.ground else 0.0
 	var sw := sin(clampf(me.sw / 0.32, 0, 1) * PI) * 0.45 if me.sw > 0 else 0.0
 	var kk := me.kick
-	var net := me.w == Weapons.NET
+	var bare: bool = game.unarmed()
+	var net := me.w == Weapons.NET and not bare
 	var slap := sin(clampf(1 - me.cool / 0.5, 0, 1) * PI) if net and me.cool > 0 else 0.0
 	var p := Vector3(0.27 + cos(bt) * 0.006 * sp * 0.12 - (-0.06 + slap * 0.42 if net else 0.0), -0.27 + (0.02 + slap * 0.13 if net else 0.0) - absf(sin(bt)) * 0.008 * sp * 0.12 - sw + clampf(-me.v.y * 0.002, -0.03, 0.03), -0.66 + (-slap * 0.2 if net else kk * 0.09))
 	var t := place(p, -0.12 + slap * 0.85 if net else 0.05, 0.5 - slap * 0.75 - sw * 0.7 if net else kk * 0.12 - sw * 0.7, -0.25 + slap * 0.9 if net else 0.0)
@@ -839,6 +898,10 @@ func _draw_hand() -> void:
 	if me.puff > 0:
 		o.tint = Vector4(1, 0.85, 0.3, 0.35)
 	model(hand_mesh[me.fi], root * t * place(Vector3(0, -0.03, 0.12)), amb, o)
+	if bare:
+		amb = amb.max(Vector3.ONE * (0.32 if torch_on else 0.04)) # a little of it falls back on your hand
+		model(torch_mesh, root * t, amb, o)
+		return
 	model(gun_mesh[me.w], root * t, amb, o)
 	if me.mz > 0 and me.w and me.w != Weapons.EEL:
 		var m := root * Vector3(p.x - 0.01, p.y + 0.02, p.z - 0.62)
@@ -909,6 +972,9 @@ func _draw_hunter() -> void:
 	var at := h.p + Vector3(0, 0.25 + 0.12 * sin(now * 1.7), 0)
 	var root := place(at, f.x + 0.12 * sin(now * 0.9), clampf(f.y, -0.5, 0.5), 0.1 * sin(now * 1.3), Vector3(0.72, 0.95, 0.72))
 	var o := {"nofog": 1.0, "tint": Vector4(0.004, 0.003, 0.008, 0.85 - 0.4 * near)}
+	var d := h.p - eye
+	if torch_on and d.length() < 24 and d.normalized().dot(-cam.global_transform.basis.z) > 0.93:
+		o.tint.w = 0.25 # caught in the light
 	var amb := Vector3(0.5, 0.42, 0.45)
 	var open := 0.22 + 0.5 * near + 0.1 * sin(now * 5)
 	var toward := (eye - at).normalized()

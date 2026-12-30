@@ -29,6 +29,11 @@ func _ready() -> void:
 	print("it wakes: ", [h, a, b].map(func(x): return x.hunter.awake), " ", b.show.last.notice)
 	run(4.0)
 	print("it is out: ", [h, a, b].map(func(x): return x.hunter.out), " and a guest sees it ", snappedf(a.hunter.p.distance_to(h.hunter.p), 0.01), " m from where it is, moving at ", snappedf(a.hunter.v.length(), 0.1))
+	var shots: int = who(h, "Ravi").shots
+	a.keys.tap = 1
+	h.keys.tap = 1
+	run(0.6)
+	print("nobody can shoot: ", who(h, "Ravi").shots == shots and h.me.shots == 0 and h.shots.is_empty())
 	var m := who(h, "Ravi")
 	m.safe = 0
 	h.me.safe = 999
@@ -42,9 +47,13 @@ func _ready() -> void:
 	run(1.0)
 	a.keys.fire = 0
 	print("guest is back ", not a.me.dead)
-	h.t = 119.9
+	h.t = 209.9
 	run(0.5)
 	print("lights on again: ", [h, a, b].map(func(x): return [x.hunter.awake, x.hunter.out]), " ", a.show.last.notice)
+	a.me.cool = 0
+	a.keys.tap = 1
+	run(0.5)
+	print("and now they can: ", who(h, "Ravi").shots > shots)
 	h.end_match()
 	run(0.5)
 	print("vote: ", b.vote.o.size(), " maps")

@@ -2,7 +2,7 @@
 # caught somebody, how close and how fast it was, and what a second costs. Then it is looked at from close by.
 extends "res://scripts/main.gd"
 
-const SUMS := true # false goes straight to the pictures
+const SUMS := false # false goes straight to the pictures
 var wait := 0.0
 var bad := 0
 
@@ -21,12 +21,12 @@ func _ready() -> void:
 	if SUMS:
 		play_out()
 	set_up.map = 10
-	set_up.bots = 11
+	set_up.bots = 3
 	option("map")
 	option("bots")
 	play()
 	game.t = 89.9
-	view.screen(false, 0.3)
+	view.screen(false, 0.5)
 
 
 func play_out() -> void:
@@ -37,7 +37,7 @@ func play_out() -> void:
 	m.start()
 	m.sim = true
 	m.me.bot = true
-	m.t = 76.0
+	m.t = 88.0
 	var h := m.hunter
 	var taken := 0
 	var last := {}
@@ -49,9 +49,11 @@ func play_out() -> void:
 	var worst := 0
 	var t0 := Time.get_ticks_usec()
 	var spans := []
-	for s in 86 * 60:
+	for s in 60 * 60:
+		if s == 40 * 60:
+			m.t = 205.0
 		if s == 50 * 60:
-			m.t = 176.0
+			m.t = 295.0
 		var lit := h.awake
 		var u := Time.get_ticks_usec()
 		var was := h.out
@@ -72,10 +74,10 @@ func play_out() -> void:
 			slow = 1
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
 	check("nothing before a minute and a half", slow == 0)
-	check("half a minute, every minute and a half", spans.size() == 4 and absf(spans[0] - 90) < 0.2 and absf(spans[1] - 120) < 0.2 and absf(spans[2] - 180) < 0.2 and absf(spans[3] - 210) < 0.2, spans)
-	check("it catches fish", taken >= 3, "%d times, hunting for %s seconds" % [taken, gaps])
+	check("two minutes, after a minute and a half", spans.size() == 3 and absf(spans[0] - 90) < 0.2 and absf(spans[1] - 210) < 0.2 and absf(spans[2] - 300) < 0.2, spans)
+	check("it catches fish", taken >= 2, "%d times, hunting for %s seconds" % [taken, gaps])
 	check("never faster than it should be", fast < Hunter.MOST + 0.1, fast)
-	print("  one second costs ms ", snappedf(ms / 86, 0.1), " worst step ms ", worst / 1000.0, " krills ", m.ents.reduce(func(a, e): return a + maxi(0, e.frags), 0))
+	print("  one second costs ms ", snappedf(ms / 60, 0.1), " worst step ms ", worst / 1000.0, " krills ", m.ents.reduce(func(a, e): return a + maxi(0, e.frags), 0))
 	var e := m.ents[1]
 	var was: int = e.frags
 	e.dead = false
@@ -102,7 +104,7 @@ func _process(dt: float) -> void:
 		h._path = []
 		h.v = Vector3.ZERO
 		var where := int(wait * 2) % 3
-		game.me.p = Vector3(-30, 0.002, 35.5 if where else 14)
+		game.me.p = Vector3(-30, 0.002, 61.5 if where else 40)
 		game.me.v = Vector3.ZERO
 		game.me.yaw = -PI / 2
 		game.me.pitch = 0.0

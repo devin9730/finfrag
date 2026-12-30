@@ -168,6 +168,10 @@ static func think(m: Match, e: Swimmer, dt: float) -> void:
 static func _look(m: Match, e: Swimmer, o: Vector3) -> void:
 	var a := e.ai
 	var b: Swimmer = null
+	if m.unarmed(): # nothing to fight with, and other things to think about
+		a.tgt = null
+		a.vis = null
+		return
 	var bs := 1e9
 	var f := Swimmer.dir(e.yaw, 0)
 	for t in m.ents:

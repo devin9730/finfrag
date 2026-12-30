@@ -38,6 +38,8 @@ var lairs := [] # where the hunter comes from
 # two sides of a part apart by that many metres; what is within 3.6 of its middle keeps its place
 var oz := 0.0
 var wide := 0.0
+var turn := 0 # and turned by this many quarters, for an arena with four like sides
+var speakers := [] # where loudspeakers hang. The music comes out of them
 
 
 func at_z(z: float) -> float:
@@ -52,7 +54,18 @@ func b(x, y, z, x2, y2, z2, m = null, ghost = null):
 	_put(x, y, at_z(z), x2, y2, at_z(z2), m, ghost)
 
 
+# (x, z) after the quarter turns
+static func turned(x: float, z: float, by: int) -> Array:
+	return [[x, z], [z, -x], [-x, -z], [-z, x]][by]
+
+
 func _put(x, y, z, x2, y2, z2, m, ghost):
+	var p := turned(x, z, turn)
+	var q := turned(x2, z2, turn)
+	x = p[0]
+	z = p[1]
+	x2 = q[0]
+	z2 = q[1]
 	boxes.append({"x0": minf(x, x2), "y0": minf(y, y2), "z0": minf(z, z2), "x1": maxf(x, x2), "y1": maxf(y, y2), "z1": maxf(z, z2), "m": m, "ghost": J.t(ghost), "s": false})
 
 
@@ -97,7 +110,8 @@ func sym(f: Callable):
 
 
 func _at(p) -> Array:
-	return [p[0], p[1], at_z(p[2])]
+	var q := turned(p[0], at_z(p[2]), turn)
+	return [q[0], p[1], q[1]]
 
 
 func pad(p, to, over = null):
@@ -122,4 +136,4 @@ func i(k, p):
 
 
 func s(x, y, z):
-	spawns.append([x, y, at_z(z)])
+	spawns.append(_at([x, y, z]))

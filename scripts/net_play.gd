@@ -299,7 +299,7 @@ func _player_fx(e: Swimmer, a: Array) -> void:
 
 
 func _shot(e: Swimmer, a: Array) -> void:
-	if a.size() != 7 or not _num(a[1]) or not _num(a[2]) or not _num(a[3]) or not _ok(a[4]) or not _num(a[5]) or not _num(a[6]):
+	if game.unarmed() or a.size() != 7 or not _num(a[1]) or not _num(a[2]) or not _num(a[3]) or not _ok(a[4]) or not _num(a[5]) or not _num(a[6]):
 		return
 	var w := int(a[1])
 	if w < 0 or w > 7 or not e.has[w] or e.am[w] <= 0 or e.cool > 0.32 or a[4].distance_to(e.p) > 6:
@@ -756,7 +756,7 @@ func guest_step(dt: float) -> void:
 
 
 func _guest_fire(e: Swimmer) -> void:
-	if e.cool > 0 or e.sw > 0:
+	if e.cool > 0 or e.sw > 0 or game.unarmed():
 		return
 	if e.am[e.w] <= 0:
 		game.fire(e)

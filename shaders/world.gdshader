@@ -79,6 +79,6 @@ else if(t>11.5){vec2 q=u*4.;float w=max(ln(q.x,.045),ln(q.y,.045));vec2 b=floor(
 else{em=1.;float y=u.y;c=mix(vec3(.01,.09,.16),vec3(.07,.42,.5),clamp(.2+y*.2,0.,1.));c+=ca(u*1.15,fin_now)*vec3(.1,.24,.24);
  for(int i=0;i<5;i++){float k=float(i),dr=mod(k,2.)<.5?1.:-1.;float x=(mod(u.x*dr-fin_now*(.35+.13*k)+k*7.3+floor(p.x+p.z)*.0,8.+k)-4.)/(.85+.1*k),yy=(y-(1.05+.37*k)-.09*sin(fin_now*.8+k*2.))/(.85+.1*k);float b=1.-smoothstep(.9,1.,length(vec2(x/.3,yy/.12)));float tx=x+.26;float tl=step(-.2,tx)*step(tx,.03)*step(abs(yy),.02-tx*.5);vec3 fc=k<.5?vec3(1.,.5,.12):k<1.5?vec3(.95,.85,.3):k<2.5?vec3(.35,.75,.95):k<3.5?vec3(.9,.35,.4):vec3(.75,.8,.85);c=mix(c,fc*(.55+.12*k*.5),max(b,tl)*.88);c=mix(c,vec3(.02),step(length(vec2(x-.17,yy-.02)),.02));}
  float sx=mod(u.x-fin_now*.55,46.)-23.;float sh=1.-smoothstep(.75,1.05,length(vec2(sx/2.6,(y-1.7)/.55)));sh=max(sh,step(-3.25,sx)*step(sx,-2.2)*step(abs(y-1.7),.03+(-2.2-sx)*.36));c*=1.-.72*sh;}
-vec3 li=l0*fin_dim;if(fin_dark<.5){if(n0.y>.5)li+=ca(p.xz*.75,fin_now)*vec3(.3,.42,.4)*(.25+l0.g);else if(abs(n0.y)<.5)li+=ca(u*.55+3.,fin_now)*vec3(.1,.15,.14)*(.2+l0.g);}
-vec3 r=em>.5?c*1.25*mix(.45,1.,fin_dim):c*(li+dyn(p,n0));r=fogc(r,p,CAMERA_POSITION_WORLD);ALBEDO = lin(r);
+vec3 li=l0*fin_dim;if(fin_dark<.5){if(n0.y>.5)li+=ca(p.xz*.75,fin_now)*vec3(.3,.42,.4)*(.25+l0.g)*fin_dim;else if(abs(n0.y)<.5)li+=ca(u*.55+3.,fin_now)*vec3(.1,.15,.14)*(.2+l0.g)*fin_dim;}
+vec3 r=em>.5?c*(1.25*mix(.02,1.,fin_dim)+torch(p,n0)*.5):c*(li+dyn(p,n0)+torch(p,n0));r=fogc(r,p,CAMERA_POSITION_WORLD);ALBEDO = lin(r);
 }

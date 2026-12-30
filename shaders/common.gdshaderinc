@@ -5,6 +5,8 @@ global uniform float fin_den;
 global uniform float fin_now;
 global uniform float fin_dark;
 global uniform float fin_dim; // 1 with the lights on, less when they fail
+global uniform vec4 fin_tp; // your flashlight: where it is and how strong
+global uniform vec3 fin_td; // and where it points
 global uniform float fin_raw; // 1 when this version of Godot shows colours exactly as a shader gives them, see View.check_colours()
 global uniform vec4 fin_lp0;
 global uniform vec4 fin_lp1;
@@ -39,6 +41,18 @@ vec3 one_light(vec4 at, vec4 colour, vec3 p, vec3 n) {
 // light from shots, blasts, plankton and the like
 vec3 dyn(vec3 p, vec3 n) {
 	return one_light(fin_lp0, fin_lc0, p, n) + one_light(fin_lp1, fin_lc1, p, n) + one_light(fin_lp2, fin_lc2, p, n) + one_light(fin_lp3, fin_lc3, p, n) + one_light(fin_lp4, fin_lc4, p, n) + one_light(fin_lp5, fin_lc5, p, n) + one_light(fin_lp6, fin_lc6, p, n) + one_light(fin_lp7, fin_lc7, p, n);
+}
+
+// the round spot of the flashlight, brightest in the middle, with a faint ring round it
+vec3 torch(vec3 p, vec3 n) {
+	if (fin_tp.w <= 0.0) return vec3(0.0);
+	vec3 d = p - fin_tp.xyz;
+	float l = length(d);
+	d /= max(l, 0.01);
+	float c = dot(d, fin_td);
+	float spot = smoothstep(0.86, 0.955, c) * 0.55 + smoothstep(0.95, 0.99, c) * 0.75 + smoothstep(0.55, 0.9, c) * 0.05;
+	float far = max(0.0, 1.0 - l / 42.0);
+	return vec3(1.25, 1.15, 0.92) * fin_tp.w * spot * far * far * (0.4 + 0.6 * max(0.0, -dot(n, d))) * 1.5;
 }
 
 // everything fades into the colour of the water

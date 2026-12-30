@@ -34,7 +34,7 @@ void vertex() {
 
 void fragment() {
 vec3 n=normalize(n0),v=normalize(CAMERA_POSITION_WORLD-p);if(dot(n,v)<0.)n=-n;float k=.45+.55*max(0.,dot(n,normalize(vec3(.35,.85,.3))))+.18*max(0.,-n.y);
-vec3 c=c0.rgb*(amb*k+dyn(p,n)*lamps);vec3 hv=normalize(v+normalize(vec3(.35,.85,.3)));c+=pow(max(0.,dot(n,hv)),30.)*.28*amb*(1.-fin_dark);
-c+=pow(1.-max(0.,dot(n,v)),3.)*vec3(.12,.3,.33)*(1.-.62*fin_dark);c+=c0.rgb*ca(p.xz*1.1+p.y,fin_now)*.22*max(0.,n.y);c=mix(c,c0.rgb*1.35,c0.a);c=mix(c,tint.rgb,tint.a);
+float on=nofog>.5?1.:mix(.03,1.,fin_dim);vec3 c=c0.rgb*(amb*k+(dyn(p,n)+torch(p,n))*lamps);vec3 hv=normalize(v+normalize(vec3(.35,.85,.3)));c+=pow(max(0.,dot(n,hv)),30.)*.28*amb*(1.-fin_dark);
+c+=pow(1.-max(0.,dot(n,v)),3.)*vec3(.12,.3,.33)*(1.-.62*fin_dark)*mix(.04,1.,fin_dim);c+=c0.rgb*ca(p.xz*1.1+p.y,fin_now)*.22*max(0.,n.y)*fin_dim;c=mix(c,c0.rgb*1.35*on+c*(1.-on),c0.a);c=mix(c,tint.rgb,tint.a);
 if(nofog<.5)c=fogc(c,p,CAMERA_POSITION_WORLD);ALBEDO = lin(c);
 }

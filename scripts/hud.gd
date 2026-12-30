@@ -333,9 +333,10 @@ func _numbers(e: Swimmer) -> void:
 	_l.hp.add_theme_color_override("font_color", Color("#ff6a5c") if e.hp < 30 else (Color("#7fc4ff") if e.hp > e.f.hp else Ui.CREAM))
 	_l.ar.text = str(ceili(e.ar))
 	var am := e.am[e.want]
-	_l.am.text = "" if is_inf(am) else str(int(am))
-	_l.am_n.text = Weapons.LIST[e.want].name
-	_l.ab.text = e.f.ab + (": press E" if e.ab <= 0 else "")
+	var bare: bool = game.unarmed()
+	_l.am.text = "" if is_inf(am) or bare else str(int(am))
+	_l.am_n.text = "" if bare else Weapons.LIST[e.want].name
+	_l.ab.text = e.f.ab + (": press E" if e.ab <= 0 else "") + ("     Flashlight: press F" if game.unarmed() else "")
 	var race := game.race()
 	for i in 8:
 		var slot: int = Match.RACE[i] if race else i
@@ -358,6 +359,7 @@ func _numbers(e: Swimmer) -> void:
 			q[0].modulate.a = 1.0 if held else 0.32
 			for l in [q[1], q[2]]:
 				l.add_theme_color_override("font_color", Ui.INK if on else Ui.CREAM)
+		q[0].visible = not game.unarmed()
 		q[2].text = s
 	var secs := maxi(0, ceili(game.left))
 	var tm := "%d:%02d" % [secs / 60, secs % 60]

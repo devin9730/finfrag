@@ -1,11 +1,12 @@
-# The Undertow: the thing in The Mall. Every minute and a half the lights fail for half a minute, and it comes out of a
-# dark corner not far from somebody. It is faster than a fish that only swims, so hop, turn corners and use the back
-# doors. Whoever it reaches is gone, and it goes for the next one. Nothing hurts it. The host's computer moves it; guests are told where it is.
+# The Undertow: the thing in The Mall. After a minute and a half the lights fail for two minutes, and so on. Then all
+# weapons are gone, everybody has a flashlight, and it comes out of a dark corner not far from somebody. It is faster
+# than a fish that only swims, so hop, turn corners and use the back doors. Whoever it reaches is gone, and it goes for the next one. Nothing hurts it. The host's computer moves it; guests are told where it is.
 class_name Hunter
 extends RefCounted
 
 const WARNING := 10.0 # seconds before it wakes that the loudspeakers say so
-const LASTS := 30.0 # seconds of each hunt
+const LASTS := 120.0 # seconds of each hunt
+const CALLS := 40.0 # seconds between the calls over the loudspeakers, when the lights flicker
 const SPEED := 13.0 # metres a second. Fish swim 9 to 12 and faster when they hop
 const GROWS := 0.4 # what it gains with every hunt
 const MOST := 16.0
@@ -13,7 +14,8 @@ const REACH := 1.7
 
 var p := Vector3.ZERO # the middle of it, a metre above the floor
 var v := Vector3.ZERO
-var awake := false # the lights are out
+var awake := false # the lights are out and nobody has a weapon
+var since := 0.0 # seconds since they went out
 var out := false # it is somewhere in the arena right now
 var times := 0 # hunts so far
 
@@ -29,27 +31,29 @@ func tick(m: Match, dt: float) -> void:
 	if m.over:
 		return
 	var every: float = m.world.hunter
-	var into := fmod(m.t, every)
-	var hunts := m.t >= every and into < LASTS
+	var into := fmod(m.t, every + LASTS) # first the quiet, then the hunt
+	var hunts := into >= every
 	if hunts:
 		_said = false
-	elif not _said and into > every - WARNING:
+	elif not _said and into > every - WARNING and into < every - 1:
 		_said = true
 		m.notice_all("Attention shoppers: the mall closes in %d seconds" % roundi(WARNING))
 	if hunts and not awake:
 		awake = true
+		since = 0
 		times += 1
-		_rest = 0.8
-		m.notice_all("The mall is closed. You are not alone" if times == 1 else "It is back. Run")
+		_rest = 5.0 # time to hear the call and get away
+		m.notice_all("It is hunting. Your weapons are gone. Run" if times == 1 else "It is hunting again. Run")
 		m.wsfx("slam", m.me.p, 0.9, 0.4)
 	elif awake and not hunts:
 		if out:
 			_smoke(m, p)
 		awake = false
 		out = false
-		m.notice_all("The lights come back on. For now")
+		m.notice_all("The lights are back. So are your weapons")
 	if not awake:
 		return
+	since += dt
 	if not out:
 		_rest -= dt
 		if _rest <= 0:
@@ -81,7 +85,7 @@ func _take(m: Match, e: Swimmer) -> void:
 	_smoke(m, e.mid())
 	m.hurt(e, e, 9999, Vector3.ZERO, "dark")
 	out = false
-	_rest = 2.5
+	_rest = 5.0
 
 
 # out of a corner some forty metres from somebody, so that they hear it coming
@@ -147,7 +151,10 @@ func hear(a) -> void:
 	if not a is PackedFloat32Array or a.size() != 7:
 		return
 	var was := out
+	var dark := awake
 	awake = int(a[0]) & 1 == 1
+	if awake and not dark:
+		since = 0
 	out = int(a[0]) & 2 == 2
 	_to = Vector3(a[1], a[2], a[3])
 	v = Vector3(a[4], a[5], a[6])
@@ -156,5 +163,6 @@ func hear(a) -> void:
 
 
 func follow(dt: float) -> void:
+	since += dt
 	_to += v * dt
 	p = p.lerp(_to, 1 - exp(-dt * 10))
